@@ -24,9 +24,14 @@ median.
 - `svcload` runs simulated agents, each with its own certificate (issued with a
   `-mgmt` host-atom, so suffix stripping is exercised), its own connections,
   heartbeats at a third of the lease, and a long-poll watch on service `web`.
-  It injects a failure (`-scenario health|death`) and prints p50, p90, p99 and
-  max time for all watchers to observe it. `-scenario steady` measures
-  heartbeat latency alone. `-decode` makes watchers parse each result.
+  It injects a failure (`-scenario health|death|churn`) and prints p50, p90, p99
+  and max time for watchers to settle on the right result. `-scenario steady`
+  measures heartbeat latency alone. `-decode-every N` makes every Nth watcher
+  decompress and parse its results, reported separately.
+- Churn fails one more agent at each step, so the count a watcher holds says
+  which changes it has seen. After `-duration` all are restored at once.
+- One fleet can be split over processes and hosts with `-prefix`, `-total`,
+  `-inject=false` and `-at stdin`.
 - Embedded mode runs servers inside the tool, which shares CPU with the
   agents. External mode (`-urls`, `-ca-cert`, `-ca-key`) drives separate `svc
   server` processes. `-gen-ca DIR -server-names IP,NAME` writes a test CA and
@@ -39,43 +44,34 @@ median.
   agents host death with a 6s lease max 4.5s; 300 agents against three separate
   server processes health flip max 9ms and death max 7.4s with a 9s lease.
 - In-process, 8000 catalog watchers on 8000 instances all see one change in
-  about 26ms. A service on 8000 nodes is a 1.2 MB JSON response, 48 KB gzipped,
-  encoded once per change and shared.
+  about 26ms. A service on 8000 nodes is a 1.1 MB JSON response, 55 KB as the
+  server gzips it (it uses the fastest level), encoded once per change and
+  shared.
+- Decompressing that result takes 1.4ms of CPU and parsing it 23.5ms (i3-4160T).
+  A real host does it once per change; a generator standing in for 8000 would
+  spend 11 and 188 CPU-seconds, so by default watchers do neither.
+- A watch that times out (55s) is answered with the full result even though
+  nothing changed, and watchers woken together time out together, so a quiet
+  fleet still sends everything every 55s in bursts.
 
 ## Lab hardware and what it implies
 
 - Every host has a 1 Gbit/s copper interface. About 117 MB/s is usable.
-- Two large hosts (about 80 GB, dual Xeon) and several small ones (4 cores,
-  4 GB).
+- Two large hosts, node11 and node12 (80 GB, two 6-core Xeon E5-2430L v2), and
+  ten small ones, node1 to node10 (2 cores, 4 threads, 4 GB; node6 has 8 GB).
+- Every agent connects to every server, so each server needs a descriptor per
+  agent however many servers there are.
 - Wire cost of one change to the 8000-instance service, estimate: 8000 watchers
-  times about 48 KB is about 384 MB.
-  - Split over three servers that is about 128 MB each, so about 1.1s of pure
-    wire time per server at line rate.
-  - Received by a single generator host it is about 3.3s, so one generator on
+  times about 55 KB is about 441 MB.
+  - Split over three servers that is about 147 MB each, so about 1.3s of pure
+    wire time per server at line rate; over five, 88 MB and 0.75s.
+  - Received by a single generator host it is about 3.8s, so one generator on
     1 GbE measures its own NIC, not the servers.
-- Sustained change rate: a server on 1 GbE can fan out the full result about 0.9
+- Sustained change rate: a server on 1 GbE can fan out the full result about 0.8
   times per second. Faster churn saturates the link. Long polls coalesce, since
   a watcher that is still downloading just fetches the latest result next, so
   staleness should stay near two transfer times, but the saturated link may
   starve heartbeats and cause false lease expiries. This is the main risk.
-
-## Tool changes needed first
-
-1. Multi-process generation, so receive bandwidth is spread over several hosts
-   and no single NIC is the measurement:
-   - `-prefix` for node names, so generators do not collide.
-   - `-total` for the fleet-wide instance count that means "ready" and
-     "converged", since each process owns only part of the fleet.
-   - `-inject` to say which one process owns the failure (agent 0), and `-at`
-     as an agreed wall-clock instant: all processes wait until ready, the
-     injector acts at that instant, and observers measure from it.
-   - `-ready-timeout` long enough for staggered starts.
-   - Clocks must agree: run chrony, record each host's offset, and treat any
-     offset over a few milliseconds as noise on the result.
-2. A churn scenario: flip the health of random agents at a fixed rate for a set
-   time, then restore them and time how long until every watcher is back to the
-   full set. Report heartbeat errors and latency throughout.
-3. Per-run capture of each server's `/metrics`, CPU, and NIC throughput.
 
 ## Phases
 
@@ -85,20 +81,23 @@ Separates the code from the wire.
 
 - Run three `svc server` processes and `svcload` on one large host, loopback
   only, with the servers and the generator on different CPU sockets.
-- Ladder: 1000, 4000, 8000 agents. Scenarios: steady, health, death (lease 30s),
-  health with `-decode`.
+- Ladder: 1000, 4000, 8000 agents. Scenarios: steady (3 minutes, to cover
+  several watch timeouts), health, death (lease 30s), health with a sample of
+  watchers decoding.
 - Expect convergence in well under a second and no heartbeat errors. If this
   phase is slow, the problem is in the code, not the network, and Phase B is
   pointless until it is fixed.
 
 ### B: the real network
 
-- Servers on three small hosts. Generators spread over both large hosts and as
-  many small hosts as needed, so each generator's share of 384 MB is small.
+- Servers on node1 to node3; generators on node4 to node10 (900 agents each)
+  and node11 and node12 (850 each).
 - Same ladder and scenarios, plus churn at rates of 0.2, 0.5, 1 and 2 changes
   per second against the 8000-instance service.
-- Repeat with three servers and then six, to see whether per-server egress is
-  the limiter.
+- Repeat at 8000 with five servers, node1 to node5, and generators on node6 to
+  node10 (1140 each), node11 and node12 (1150 each), to see whether per-server
+  egress is the limiter. Six servers would leave six generator hosts, and both
+  sides would reach line rate together.
 - Record `ping` round trip times and the NIC speed negotiated on each host.
 
 ### C: server restart and reconnect storm
@@ -107,6 +106,8 @@ Separates the code from the wire.
 - Kill all three and restart them together, so all 8000 agents reconnect at
   once. Measure time until every watcher holds the full result and until
   `/ready` would be true, and the p99 of handshakes.
+- Record the smallest result any watcher was given. A restarted server starts
+  empty and answers at once, so watchers may be told most of the fleet is gone.
 
 ## Pass criteria
 
@@ -117,9 +118,14 @@ Separates the code from the wire.
   (`svc_lease_expirations_total` equals the number of injected deaths).
 - Heartbeat PUT p99 under 1s during a fan-out.
 
+Each health and death case is run three times and the worst is reported. A run
+counts only if the expired nodes named in the server logs are the injected ones
+and no generator host was saturated. Expiries are read before the generators
+stop, since stopping them expires everyone.
+
 ## Decisions the results drive
 
-- Wire-bound (health max close to 128 MB divided by link speed, or heartbeat
+- Wire-bound (health max close to 147 MB divided by link speed, or heartbeat
   starvation under churn): add a delta response to watches, returning only the
   instances that changed since the revision the watcher holds, so a change costs
   kilobytes instead of tens of kilobytes times watchers. Also consider more
