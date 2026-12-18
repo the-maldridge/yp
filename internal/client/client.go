@@ -1,0 +1,253 @@
+// Package client is the Go client for the server's JSON API: pushing node
+// state, and querying or watching services with blocking long polls.
+package client
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/rand/v2"
+	"net/http"
+	"net/url"
+	"reflect"
+	"strconv"
+	"time"
+
+	"svc/internal/model"
+)
+
+// Query selects services. It mirrors the API's query parameters.
+type Query struct {
+	DC      string
+	Node    string
+	Service string
+	Tag     string
+	// Health is "" or "passing" (default), "warning", "critical" or "any".
+	Health string
+}
+
+func (q Query) values() url.Values {
+	v := url.Values{}
+	for k, s := range map[string]string{"dc": q.DC, "node": q.Node, "service": q.Service, "tag": q.Tag, "health": q.Health} {
+		if s != "" {
+			v.Set(k, s)
+		}
+	}
+	return v
+}
+
+// Client talks to one or more servers of a datacenter.
+//
+// The http.Client must not set a Timeout: watches are long polls, and every
+// request here carries its own context deadline.
+type Client struct {
+	HTTP    *http.Client
+	Servers []string
+	// Wait is how long a server may hold a watch before answering unchanged.
+	Wait time.Duration
+}
+
+// New returns a client. A nil httpc uses a default client.
+func New(httpc *http.Client, servers ...string) *Client {
+	if httpc == nil {
+		httpc = &http.Client{}
+	}
+	return &Client{HTTP: httpc, Servers: servers, Wait: 55 * time.Second}
+}
+
+// PutNode registers or renews a node on one server.
+func (c *Client) PutNode(ctx context.Context, server string, n model.Node) error {
+	b, err := json.Marshal(n)
+	if err != nil {
+		return err
+	}
+	return c.send(ctx, http.MethodPut, server+"/v1/agent/node", b)
+}
+
+// DeleteNode deregisters a node on one server.
+func (c *Client) DeleteNode(ctx context.Context, server, dc, node string, generation uint64) error {
+	u := fmt.Sprintf("%s/v1/agent/node?dc=%s&node=%s&generation=%d",
+		server, url.QueryEscape(dc), url.QueryEscape(node), generation)
+	return c.send(ctx, http.MethodDelete, u, nil)
+}
+
+func (c *Client) send(ctx context.Context, method, u string, body []byte) error {
+	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("%s: %s", resp.Status, bytes.TrimSpace(b))
+	}
+	io.Copy(io.Discard, resp.Body)
+	return nil
+}
+
+// Response is one answer to a services query.
+type Response struct {
+	// Index identifies the result on the server that sent it. Indexes are
+	// per server: compare only for equality, never across servers.
+	Index uint64
+	// Count is the number of instances, available even when the body was not
+	// decoded.
+	Count int
+	// Instances is nil when decoding was skipped.
+	Instances []model.Instance
+	// Server is the server that answered.
+	Server string
+	// At is when the response body was fully received.
+	At time.Time
+}
+
+// Services queries one server. With index > 0 it blocks, for up to the
+// client's Wait, until the result differs from the one identified by index.
+// With decode false the body is consumed but not parsed.
+func (c *Client) Services(ctx context.Context, server string, q Query, index uint64, decode bool) (*Response, error) {
+	v := q.values()
+	if index > 0 {
+		v.Set("index", strconv.FormatUint(index, 10))
+		v.Set("wait", c.Wait.String())
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server+"/v1/services?"+v.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("%s: %s", resp.Status, bytes.TrimSpace(b))
+	}
+	idx, err := strconv.ParseUint(resp.Header.Get("X-Svc-Index"), 10, 64)
+	if err != nil {
+		return nil, errors.New("response has no valid X-Svc-Index")
+	}
+	out := &Response{Index: idx, Server: server}
+	out.Count, _ = strconv.Atoi(resp.Header.Get("X-Svc-Count"))
+	if decode {
+		var body struct {
+			Instances []model.Instance `json:"instances"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			return nil, err
+		}
+		out.Instances = body.Instances
+		out.Count = len(body.Instances)
+	} else if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		return nil, err
+	}
+	out.At = time.Now()
+	return out, nil
+}
+
+// WatchOptions tunes Watch.
+type WatchOptions struct {
+	// Decode parses each result; without it only Index and Count are set.
+	Decode bool
+	// First is the server to try first; the rest are failover candidates.
+	First int
+	// MinBackoff and MaxBackoff bound retry delay after errors.
+	MinBackoff, MaxBackoff time.Duration
+}
+
+// Watch delivers the current result of q and then each change, until ctx is
+// done, when the channel is closed. A slow reader sees only the latest result.
+//
+// Each server numbers results itself, so after failing over to another server
+// the watch fetches afresh and delivers a result only if it differs from the
+// last one delivered; it never resumes from another server's index.
+func (c *Client) Watch(ctx context.Context, q Query, opt WatchOptions) <-chan *Response {
+	if opt.MinBackoff == 0 {
+		opt.MinBackoff = 100 * time.Millisecond
+	}
+	if opt.MaxBackoff == 0 {
+		opt.MaxBackoff = 5 * time.Second
+	}
+	out := make(chan *Response, 1)
+	go func() {
+		defer close(out)
+		var (
+			cur      = opt.First
+			index    uint64
+			last     *Response
+			backoff  = opt.MinBackoff
+			switched = true // true when the next answer comes from a server we have not followed
+		)
+		for ctx.Err() == nil {
+			server := c.Servers[cur%len(c.Servers)]
+			r, err := c.Services(ctx, server, q, index, opt.Decode)
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				cur++
+				index, switched = 0, true
+				sleep(ctx, jitter(backoff))
+				backoff = min(backoff*2, opt.MaxBackoff)
+				continue
+			}
+			backoff = opt.MinBackoff
+			if changed(last, r, switched, opt.Decode) {
+				deliver(out, r)
+				last = r
+			}
+			index, switched = r.Index, false
+		}
+	}()
+	return out
+}
+
+// changed reports whether r should be delivered after last.
+func changed(last, r *Response, switched, decode bool) bool {
+	if last == nil {
+		return true
+	}
+	if !switched {
+		// Same server: a returned index equal to the one asked for is a timeout.
+		return r.Index != last.Index
+	}
+	if decode {
+		return !reflect.DeepEqual(last.Instances, r.Instances)
+	}
+	return r.Count != last.Count
+}
+
+func deliver(out chan *Response, r *Response) {
+	for {
+		select {
+		case out <- r:
+			return
+		default:
+			select {
+			case <-out:
+			default:
+			}
+		}
+	}
+}
+
+func jitter(d time.Duration) time.Duration {
+	return d/2 + time.Duration(rand.Int64N(int64(d)))
+}
+
+func sleep(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}

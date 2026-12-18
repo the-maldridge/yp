@@ -166,6 +166,7 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	inst, ver := a.Catalog.Block(ctx, q, index)
 	e := a.enc.get(q, ver, inst)
 	w.Header().Set("X-Svc-Index", strconv.FormatUint(ver, 10))
+	w.Header().Set("X-Svc-Count", strconv.Itoa(len(inst)))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Add("Vary", "Accept-Encoding")
 	body := e.plain
