@@ -1,0 +1,191 @@
+// Package api serves the JSON HTTP API used by agents, peers, Prometheus and
+// the web UI. All of it is plain JSON over HTTP(S); there is no other RPC.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"svc/internal/catalog"
+	"svc/internal/model"
+)
+
+// MaxWait bounds blocking queries.
+const MaxWait = 5 * time.Minute
+
+// Authorizer decides whether the caller of r may write the named node. The
+// default allows everything; mTLS identity checks replace it.
+type Authorizer func(r *http.Request, dc, node string) error
+
+// ErrForbidden is returned by an Authorizer to produce a 403.
+var ErrForbidden = errors.New("forbidden")
+
+// API wires catalog operations to HTTP handlers.
+type API struct {
+	Catalog   *catalog.Catalog
+	Authorize Authorizer
+}
+
+// Handler returns the routed handler.
+func (a *API) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("PUT /v1/agent/node", a.putNode)
+	mux.HandleFunc("DELETE /v1/agent/node", a.deleteNode)
+	mux.HandleFunc("GET /v1/services", a.services)
+	mux.HandleFunc("GET /v1/nodes", a.nodes)
+	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.node)
+	mux.HandleFunc("GET /v1/dcs", a.dcs)
+	return mux
+}
+
+func (a *API) authorize(w http.ResponseWriter, r *http.Request, dc, node string) bool {
+	if a.Authorize == nil {
+		return true
+	}
+	if err := a.Authorize(r, dc, node); err != nil {
+		status := http.StatusForbidden
+		if !errors.Is(err, ErrForbidden) {
+			status = http.StatusUnauthorized
+		}
+		httpError(w, status, err.Error())
+		return false
+	}
+	return true
+}
+
+func (a *API) putNode(w http.ResponseWriter, r *http.Request) {
+	var n model.Node
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&n); err != nil {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !a.authorize(w, r, n.DC, n.Name) {
+		return
+	}
+	changed, err := a.Catalog.Upsert(n)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"changed": changed, "index": a.Catalog.Index()})
+}
+
+func (a *API) deleteNode(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	dc, node := q.Get("dc"), q.Get("node")
+	gen, err := strconv.ParseUint(q.Get("generation"), 10, 64)
+	if dc == "" || node == "" || err != nil {
+		httpError(w, http.StatusBadRequest, "dc, node and generation are required")
+		return
+	}
+	if !a.authorize(w, r, dc, node) {
+		return
+	}
+	changed := a.Catalog.Delete(dc, node, gen)
+	writeJSON(w, http.StatusOK, map[string]any{"changed": changed, "index": a.Catalog.Index()})
+}
+
+// blocking implements ?index=N&wait=D: it returns once the catalog index
+// exceeds N, or the wait elapses.
+func (a *API) blocking(r *http.Request) error {
+	q := r.URL.Query()
+	s := q.Get("index")
+	if s == "" {
+		return nil
+	}
+	idx, err := strconv.ParseUint(s, 10, 64)
+	if err != nil {
+		return errors.New("bad index")
+	}
+	wait := MaxWait
+	if ws := q.Get("wait"); ws != "" {
+		d, err := time.ParseDuration(ws)
+		if err != nil || d < 0 {
+			return errors.New("bad wait")
+		}
+		wait = min(d, MaxWait)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), wait)
+	defer cancel()
+	a.Catalog.Wait(ctx, idx)
+	return nil
+}
+
+type servicesResponse struct {
+	Index     uint64           `json:"index"`
+	Instances []model.Instance `json:"instances"`
+}
+
+func (a *API) services(w http.ResponseWriter, r *http.Request) {
+	if err := a.blocking(r); err != nil {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	v := r.URL.Query()
+	q := catalog.Query{DC: v.Get("dc"), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
+	switch h := v.Get("health"); h {
+	case "", "passing":
+	case "any":
+		q.AnyHealth = true
+	default:
+		mh, err := model.ParseHealth(h)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		q.MaxHealth = mh
+	}
+	inst, idx := a.Catalog.Services(q)
+	if inst == nil {
+		inst = []model.Instance{}
+	}
+	w.Header().Set("X-Svc-Index", strconv.FormatUint(idx, 10))
+	writeJSON(w, http.StatusOK, servicesResponse{Index: idx, Instances: inst})
+}
+
+func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
+	if err := a.blocking(r); err != nil {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	idx := a.Catalog.Index()
+	ns := a.Catalog.Nodes(r.URL.Query().Get("dc"))
+	if ns == nil {
+		ns = []model.Node{}
+	}
+	w.Header().Set("X-Svc-Index", strconv.FormatUint(idx, 10))
+	writeJSON(w, http.StatusOK, map[string]any{"index": idx, "nodes": ns})
+}
+
+func (a *API) node(w http.ResponseWriter, r *http.Request) {
+	n, ok := a.Catalog.Node(r.PathValue("dc"), r.PathValue("name"))
+	if !ok {
+		httpError(w, http.StatusNotFound, "no such node")
+		return
+	}
+	writeJSON(w, http.StatusOK, n)
+}
+
+func (a *API) dcs(w http.ResponseWriter, r *http.Request) {
+	d := a.Catalog.DCs()
+	if d == nil {
+		d = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dcs": d})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func httpError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
