@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"svc/internal/catalog"
@@ -28,6 +29,8 @@ var ErrForbidden = errors.New("forbidden")
 type API struct {
 	Catalog   *catalog.Catalog
 	Authorize Authorizer
+
+	enc encodedCache
 }
 
 // Handler returns the routed handler.
@@ -149,8 +152,20 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	}
 	// With no index given this returns at once: versions start at 1.
 	inst, ver := a.Catalog.Block(ctx, q, index)
+	e := a.enc.get(q, ver, inst)
 	w.Header().Set("X-Svc-Index", strconv.FormatUint(ver, 10))
-	writeJSON(w, http.StatusOK, servicesResponse{Index: ver, Instances: inst})
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Add("Vary", "Accept-Encoding")
+	body := e.plain
+	if acceptsGzip(r) {
+		w.Header().Set("Content-Encoding", "gzip")
+		body = e.gz
+	}
+	w.Write(body)
+}
+
+func acceptsGzip(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
 }
 
 func (a *API) nodes(w http.ResponseWriter, r *http.Request) {

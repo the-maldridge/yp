@@ -1,6 +1,7 @@
 package api
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -120,3 +121,38 @@ func TestBlockingQuery(t *testing.T) {
 }
 
 func itoa(u uint64) string { b, _ := json.Marshal(u); return string(b) }
+
+func TestServicesGzipAndSharedEncoding(t *testing.T) {
+	a, s := setup()
+	defer s.Close()
+	do(t, "PUT", s.URL+"/v1/agent/node", nodeJSON)
+
+	req, _ := http.NewRequest("GET", s.URL+"/v1/services?service=web", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	tr := &http.Transport{DisableCompression: true}
+	resp, err := tr.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("not gzipped: %v", resp.Header)
+	}
+	zr, err := gzip.NewReader(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.NewDecoder(zr).Decode(&m); err != nil || len(m["instances"].([]any)) != 1 {
+		t.Fatalf("decode: %v %v", err, m)
+	}
+
+	// Two reads of an unchanged result share one encoding.
+	q := catalog.Query{Service: "web"}
+	r1, v1 := a.Catalog.ServicesShared(q)
+	e1 := a.enc.get(q, v1, r1)
+	r2, v2 := a.Catalog.ServicesShared(q)
+	if e2 := a.enc.get(q, v2, r2); e1 != e2 {
+		t.Fatal("encoding was rebuilt for an unchanged result")
+	}
+}
