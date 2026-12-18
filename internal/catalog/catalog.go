@@ -365,6 +365,33 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 	}
 }
 
+// Block implements a blocking query. It returns the current result of q and
+// its version as soon as the version differs from after, or when ctx is done
+// (returning the current result unchanged). A caller with no prior version
+// passes after=0 and returns immediately, since versions start at 1.
+//
+// The version is the result revision for service queries, which moves only
+// when that service's result really changes, and the catalog index
+// otherwise. Versions are per server and may restart from 1 after a restart,
+// so callers must compare for inequality and never for order.
+func (c *Catalog) Block(ctx context.Context, q Query, after uint64) ([]model.Instance, uint64) {
+	for {
+		r := c.lookup(q)
+		v := r.rev
+		if v == 0 {
+			v = r.idx
+		}
+		if v != after {
+			return r.res, v
+		}
+		select {
+		case <-r.wake:
+		case <-ctx.Done():
+			return r.res, v
+		}
+	}
+}
+
 // Watch delivers the current result of q, then a new result whenever it
 // changes. Intermediate states may be skipped; the latest is always delivered.
 // Results are shared between watchers and must not be modified. The channel is

@@ -91,39 +91,37 @@ func (a *API) deleteNode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"changed": changed, "index": a.Catalog.Index()})
 }
 
-// blocking implements ?index=N&wait=D: it returns once the catalog index
-// exceeds N, or the wait elapses.
-func (a *API) blocking(r *http.Request) error {
+// waitParams reads ?index=N&wait=D. have is false when no index was given.
+func waitParams(r *http.Request) (index uint64, wait time.Duration, have bool, err error) {
 	q := r.URL.Query()
 	s := q.Get("index")
 	if s == "" {
-		return nil
+		return 0, 0, false, nil
 	}
-	idx, err := strconv.ParseUint(s, 10, 64)
-	if err != nil {
-		return errors.New("bad index")
+	if index, err = strconv.ParseUint(s, 10, 64); err != nil {
+		return 0, 0, false, errors.New("bad index")
 	}
-	wait := MaxWait
+	wait = MaxWait
 	if ws := q.Get("wait"); ws != "" {
 		d, err := time.ParseDuration(ws)
 		if err != nil || d < 0 {
-			return errors.New("bad wait")
+			return 0, 0, false, errors.New("bad wait")
 		}
 		wait = min(d, MaxWait)
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), wait)
-	defer cancel()
-	a.Catalog.Wait(ctx, idx)
-	return nil
+	return index, wait, true, nil
 }
 
 type servicesResponse struct {
+	// Index identifies this result. Pass it back as ?index= to block until
+	// the result changes. It is per server; compare only for equality.
 	Index     uint64           `json:"index"`
 	Instances []model.Instance `json:"instances"`
 }
 
 func (a *API) services(w http.ResponseWriter, r *http.Request) {
-	if err := a.blocking(r); err != nil {
+	index, wait, have, err := waitParams(r)
+	if err != nil {
 		httpError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -141,18 +139,30 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		}
 		q.MaxHealth = mh
 	}
-	inst, idx := a.Catalog.ServicesShared(q)
-	if inst == nil {
-		inst = []model.Instance{}
+	ctx := r.Context()
+	if have {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, wait)
+		defer cancel()
+	} else {
+		index = 0
 	}
-	w.Header().Set("X-Svc-Index", strconv.FormatUint(idx, 10))
-	writeJSON(w, http.StatusOK, servicesResponse{Index: idx, Instances: inst})
+	// With no index given this returns at once: versions start at 1.
+	inst, ver := a.Catalog.Block(ctx, q, index)
+	w.Header().Set("X-Svc-Index", strconv.FormatUint(ver, 10))
+	writeJSON(w, http.StatusOK, servicesResponse{Index: ver, Instances: inst})
 }
 
 func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
-	if err := a.blocking(r); err != nil {
+	index, wait, have, err := waitParams(r)
+	if err != nil {
 		httpError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if have {
+		ctx, cancel := context.WithTimeout(r.Context(), wait)
+		defer cancel()
+		a.Catalog.Wait(ctx, index)
 	}
 	idx := a.Catalog.Index()
 	ns := a.Catalog.Nodes(r.URL.Query().Get("dc"))

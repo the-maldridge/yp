@@ -74,26 +74,46 @@ func TestAuthorizer(t *testing.T) {
 }
 
 func TestBlockingQuery(t *testing.T) {
-	a, s := setup()
+	_, s := setup()
 	defer s.Close()
+	do(t, "PUT", s.URL+"/v1/agent/node", nodeJSON)
+	_, m := do(t, "GET", s.URL+"/v1/services?service=web", "")
+	idx := itoa(uint64(m["index"].(float64)))
+
+	// Blocks until this service changes, ignoring unrelated changes.
 	done := make(chan map[string]any, 1)
 	go func() {
-		_, m := do(t, "GET", s.URL+"/v1/services?index=0&wait=5s&service=web", "")
+		_, m := do(t, "GET", s.URL+"/v1/services?service=web&index="+idx+"&wait=5s", "")
 		done <- m
 	}()
 	time.Sleep(50 * time.Millisecond)
-	do(t, "PUT", s.URL+"/v1/agent/node", nodeJSON)
+	do(t, "PUT", s.URL+"/v1/agent/node",
+		`{"name":"z","dc":"dc1","generation":1,"services":[{"name":"other","id":"other"}]}`)
 	select {
-	case m := <-done:
-		if len(m["instances"].([]any)) != 1 {
-			t.Fatalf("blocking result: %v", m)
+	case <-done:
+		t.Fatal("an unrelated change woke the query")
+	case <-time.After(150 * time.Millisecond):
+	}
+	do(t, "PUT", s.URL+"/v1/agent/node", strings.Replace(nodeJSON, `"generation":1`, `"generation":2`, 1)+"")
+	select {
+	case <-done:
+		t.Fatal("a renewal with identical content woke the query")
+	case <-time.After(150 * time.Millisecond):
+	}
+	do(t, "PUT", s.URL+"/v1/agent/node", strings.Replace(
+		strings.Replace(nodeJSON, `"generation":1`, `"generation":3`, 1), `"passing"`, `"critical"`, 1))
+	select {
+	case m = <-done:
+		if len(m["instances"].([]any)) != 0 {
+			t.Fatalf("critical instance should drop out: %v", m)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("blocking query did not wake")
 	}
-	// A wait with nothing new returns after the timeout with the same index.
+
+	// With nothing new, the wait times out and returns the same index.
 	start := time.Now()
-	do(t, "GET", s.URL+"/v1/services?index="+itoa(a.Catalog.Index())+"&wait=200ms", "")
+	_, m = do(t, "GET", s.URL+"/v1/services?service=web&index="+itoa(uint64(m["index"].(float64)))+"&wait=200ms", "")
 	if time.Since(start) < 150*time.Millisecond {
 		t.Fatal("wait returned early")
 	}
