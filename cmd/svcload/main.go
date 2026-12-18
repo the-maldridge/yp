@@ -3,7 +3,13 @@
 // It runs many simulated agents, each with its own TLS identity, its own
 // connections, heartbeats and a watch on one service, against embedded
 // servers (all in this process, which skews results) or external ones. It then
-// causes one failure and times how long until every watcher has seen it.
+// causes a failure and times how long until every watcher has seen it.
+//
+// A large fleet can be split over several processes and hosts. Give each its
+// own -prefix and share of -agents, the same -total, and -inject=false to all
+// but one. With -at stdin each prints READY and then waits to be told, as unix
+// nanoseconds, the instant at which to act; all of them measure from it, so
+// their clocks must agree.
 //
 // Simulated agents use the real HTTP protocol and the real client, not the
 // agent's file loading or health checking.
@@ -16,14 +22,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
-	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -51,10 +57,17 @@ type options struct {
 	services    int
 	scenario    string
 	duration    time.Duration
-	timeout     time.Duration
+	readyWait   time.Duration
+	hold        time.Duration
+	rate        float64
 	useTLS      bool
-	decode      bool
+	decodeEvery int
 	registerPar int
+	prefix      string
+	total       int
+	inject      bool
+	at          string
+	out         string
 }
 
 func main() {
@@ -69,13 +82,23 @@ func main() {
 	flag.DurationVar(&o.lease, "lease", 30*time.Second, "agent lease; renewals run at a third of it")
 	flag.DurationVar(&o.sweep, "sweep", time.Second, "embedded server lease sweep interval")
 	flag.IntVar(&o.services, "services", 5, "services per node; the first, web, is the watched one")
-	flag.StringVar(&o.scenario, "scenario", "health", "health | death | steady")
-	flag.DurationVar(&o.duration, "duration", 30*time.Second, "steady scenario length")
-	flag.DurationVar(&o.timeout, "timeout", 2*time.Minute, "give up waiting for convergence after this")
+	flag.StringVar(&o.scenario, "scenario", "health", "health | death | churn | steady")
+	flag.DurationVar(&o.duration, "duration", 30*time.Second, "steady and churn scenario length")
+	flag.Float64Var(&o.rate, "rate", 1, "churn scenario: health changes per second")
+	flag.DurationVar(&o.hold, "hold", 70*time.Second, "keep measuring this long after the scenario, to catch leases that expire because renewals were starved")
+	flag.DurationVar(&o.readyWait, "ready-timeout", 3*time.Minute, "fail unless the whole fleet is registered and watching within this")
 	flag.BoolVar(&o.useTLS, "tls", true, "use mTLS (embedded servers always can; external needs -ca-cert/-ca-key)")
-	flag.BoolVar(&o.decode, "decode", false, "have watchers decode each result (costs client CPU)")
+	flag.IntVar(&o.decodeEvery, "decode-every", 0, "have every Nth agent decompress and parse its results, reported separately (0: none, 1: all)")
 	flag.IntVar(&o.registerPar, "register-par", 256, "parallel registrations during setup")
+	flag.StringVar(&o.prefix, "prefix", "h", "node name prefix; must differ between processes sharing a fleet")
+	flag.IntVar(&o.total, "total", 0, "agents in the whole fleet, over all processes (0: just this one's)")
+	flag.BoolVar(&o.inject, "inject", true, "cause the failure in this process; false only observes")
+	flag.StringVar(&o.at, "at", "", "when to act: an RFC 3339 time, or stdin to read unix nanoseconds once ready (default: 2s after ready)")
+	flag.StringVar(&o.out, "out", "", "also write the measurements as JSON to this file")
 	flag.Parse()
+	if o.total == 0 {
+		o.total = o.agents
+	}
 
 	if o.genCA != "" {
 		if err := writeCA(o.genCA, o.serverNames); err != nil {
@@ -152,11 +175,11 @@ type agent struct {
 	name   string
 	cl     *client.Client
 	gen    atomic.Uint64
-	node   model.Node
+	decode bool
 	mu     sync.Mutex
+	node   model.Node
+	events []event
 	cancel context.CancelFunc // stops this agent's heartbeats
-
-	seenAt atomic.Int64 // unix nanos when the failure was first observed, 0 if not yet
 }
 
 type harness struct {
@@ -165,15 +188,41 @@ type harness struct {
 	ca      *devca.CA
 	pool    *x509.CertPool
 	embed   []*server.Server
-	t0      atomic.Int64 // unix nanos of the injected failure, 0 before it
-	want    int          // instance count that means "failure observed"
 
-	beatOK, beatErr atomic.Uint64
-	latMu           sync.Mutex
-	beatLat         []time.Duration
+	beatOK, beatErr, watchErr atomic.Uint64
+	latMu                     sync.Mutex
+	beatLat                   []time.Duration
 }
 
+func (o options) validate() error {
+	switch o.scenario {
+	case "health", "death", "steady":
+	case "churn":
+		if o.rate <= 0 || o.changes() < 1 {
+			return errors.New("churn needs a -rate and -duration that make at least one change")
+		}
+		if o.inject && o.changes() > o.agents {
+			return fmt.Errorf("churn needs %d agents in the injecting process, one per change; it has %d", o.changes(), o.agents)
+		}
+	default:
+		return fmt.Errorf("unknown scenario %q", o.scenario)
+	}
+	if o.agents < 1 || o.total < o.agents {
+		return fmt.Errorf("-total %d is less than -agents %d", o.total, o.agents)
+	}
+	return nil
+}
+
+// changes is how many health changes a churn run makes.
+func (o options) changes() int { return int(o.duration.Seconds() * o.rate) }
+
+// step is the time between churn changes.
+func (o options) step() time.Duration { return time.Duration(float64(time.Second) / o.rate) }
+
 func run(o options) error {
+	if err := o.validate(); err != nil {
+		return err
+	}
 	raiseFDLimit()
 	h := &harness{o: o}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -182,60 +231,231 @@ func run(o options) error {
 	if err := h.setupServers(ctx); err != nil {
 		return err
 	}
-	fmt.Printf("agents=%d servers=%d tls=%v lease=%v scenario=%s\n", o.agents, len(h.servers), o.useTLS, o.lease, o.scenario)
+	fmt.Printf("agents=%d total=%d servers=%d tls=%v lease=%v scenario=%s\n", o.agents, o.total, len(h.servers), o.useTLS, o.lease, o.scenario)
 
 	agents, err := h.makeAgents()
 	if err != nil {
 		return err
 	}
-	h.want = o.agents - 1
 
-	// Register everyone with every server.
+	// Each agent heartbeats from the moment it registers, as a real one does,
+	// so that leases survive however long the rest of the fleet takes.
 	start := time.Now()
-	if err := h.registerAll(ctx, agents); err != nil {
+	h.registerAll(ctx, agents)
+	fmt.Printf("registered %d agents on %d servers in %v (%d errors, left to heartbeats)\n",
+		o.agents, len(h.servers), time.Since(start).Round(time.Millisecond), h.beatErr.Load())
+
+	// Watch only once every server has the whole fleet. Earlier, each arriving
+	// node would be another full result to every watcher.
+	deadline := start.Add(o.readyWait)
+	if err := h.awaitFleet(ctx, agents[0], deadline); err != nil {
 		return err
 	}
-	fmt.Printf("registered %d agents on %d servers in %v\n", o.agents, len(h.servers), time.Since(start).Round(time.Millisecond))
-
-	// Start watchers and wait until every one has seen the full set.
-	var ready sync.WaitGroup
-	ready.Add(len(agents))
+	fmt.Printf("all %d nodes registered after %v\n", o.total, time.Since(start).Round(time.Millisecond))
 	for _, a := range agents {
-		go h.watch(ctx, a, &ready)
+		go h.watch(ctx, a)
 	}
-	waitFor(&ready, o.timeout, "watchers ready")
-	fmt.Printf("all %d watchers hold the full result\n", o.agents)
-
-	// Heartbeats begin and run through the scenario.
-	for _, a := range agents {
-		bctx, bcancel := context.WithCancel(ctx)
-		a.mu.Lock()
-		a.cancel = bcancel
-		a.mu.Unlock()
-		go h.beat(bctx, a)
+	if err := awaitWatchers(agents, o.total, deadline); err != nil {
+		return err
 	}
-	time.Sleep(2 * time.Second)
+	fmt.Printf("READY: %d watchers hold the full result after %v\n", o.agents, time.Since(start).Round(time.Millisecond))
 
+	t0, err := o.instant()
+	if err != nil {
+		return err
+	}
+	res := &result{Prefix: o.prefix, Scenario: o.scenario, Agents: o.agents, Total: o.total, T0: t0.UnixNano()}
+	res.ExpiredFrom = h.expirations(ctx, agents[0])
+	time.Sleep(time.Until(t0))
+	h.beatOK.Store(0)
+	h.beatErr.Store(0)
+	h.watchErr.Store(0)
+	h.latMu.Lock()
+	h.beatLat = nil
+	h.latMu.Unlock()
+
+	// Every process stops at the same instant, so none withdraws its agents
+	// while another is still measuring.
+	want, from := o.total, t0
 	switch o.scenario {
 	case "health":
-		return h.convergence(ctx, agents, "health flip", func() {
-			a := agents[0]
-			a.mu.Lock()
-			a.node.Services[0].Health = model.Critical
-			a.mu.Unlock()
-			h.pushAll(ctx, a)
-		})
+		want--
+		if o.inject {
+			h.setHealth(ctx, agents[0], model.Critical)
+		}
 	case "death":
-		return h.convergence(ctx, agents, "host death (no deregister)", func() {
+		want--
+		if o.inject {
 			agents[0].cancel()
-		})
+		}
+	case "churn":
+		from = t0.Add(o.duration)
+		if o.inject {
+			h.churn(ctx, agents, t0, from)
+		}
+		time.Sleep(time.Until(from))
 	case "steady":
-		fmt.Printf("steady state for %v\n", o.duration)
 		time.Sleep(o.duration)
-		h.report()
-		return nil
 	}
-	return fmt.Errorf("unknown scenario %q", o.scenario)
+	end := t0.Add(o.hold)
+	if o.scenario == "churn" || o.scenario == "steady" {
+		end = end.Add(o.duration)
+	}
+	time.Sleep(time.Until(end))
+
+	res.ExpiredTo = h.expirations(ctx, agents[0])
+	return h.report(res, agents, want, t0, from)
+}
+
+// instant returns when to act.
+func (o options) instant() (time.Time, error) {
+	var t time.Time
+	switch o.at {
+	case "":
+		return time.Now().Add(2 * time.Second), nil
+	case "stdin":
+		var ns int64
+		if _, err := fmt.Fscan(os.Stdin, &ns); err != nil {
+			return t, fmt.Errorf("reading the instant from stdin: %w", err)
+		}
+		t = time.Unix(0, ns)
+	default:
+		var err error
+		if t, err = time.Parse(time.RFC3339Nano, o.at); err != nil {
+			return t, err
+		}
+	}
+	if time.Until(t) <= 0 {
+		return t, fmt.Errorf("the instant %v passed before this process was ready", t)
+	}
+	return t, nil
+}
+
+func (h *harness) setHealth(ctx context.Context, a *agent, v model.Health) {
+	a.mu.Lock()
+	// The slice is shared with pushes in flight, so replace it.
+	a.node.Services = append([]model.Service(nil), a.node.Services...)
+	a.node.Services[0].Health = v
+	a.mu.Unlock()
+	go h.pushAll(ctx, a)
+}
+
+// churn fails one more agent at each step from t0, and restores them all at end.
+func (h *harness) churn(ctx context.Context, agents []*agent, t0, end time.Time) {
+	failed := agents[:h.o.changes()]
+	for k, a := range failed {
+		time.Sleep(time.Until(t0.Add(time.Duration(k) * h.o.step())))
+		h.setHealth(ctx, a, model.Critical)
+	}
+	time.Sleep(time.Until(end))
+	for _, a := range failed {
+		h.setHealth(ctx, a, model.Passing)
+	}
+}
+
+// scrape reads one metric from a server.
+func scrape(ctx context.Context, c *http.Client, server, name string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server+"/metrics", nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return 0, err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, name+" "); ok {
+			return strconv.ParseInt(v, 10, 64)
+		}
+	}
+	return 0, fmt.Errorf("%s: no metric %s", server, name)
+}
+
+// expirations returns each server's count of expired leases, -1 if unknown.
+func (h *harness) expirations(ctx context.Context, a *agent) []int64 {
+	out := make([]int64, len(h.servers))
+	for i, s := range h.servers {
+		v, err := scrape(ctx, a.cl.HTTP, s, "svc_lease_expirations_total")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "svcload:", err)
+			v = -1
+		}
+		out[i] = v
+	}
+	return out
+}
+
+// awaitFleet waits until every server holds exactly the whole fleet.
+func (h *harness) awaitFleet(ctx context.Context, a *agent, deadline time.Time) error {
+	for {
+		var got []int64
+		full := true
+		for _, s := range h.servers {
+			n, err := scrape(ctx, a.cl.HTTP, s, "svc_catalog_nodes")
+			if err != nil {
+				n = -1
+			}
+			got = append(got, n)
+			full = full && n == int64(h.o.total)
+		}
+		if full {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("fleet not registered in time: servers hold %v of %d nodes", got, h.o.total)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// awaitWatchers waits until every watcher here holds the full result.
+func awaitWatchers(agents []*agent, total int, deadline time.Time) error {
+	for {
+		ready := 0
+		for _, a := range agents {
+			a.mu.Lock()
+			if n := len(a.events); n > 0 && a.events[n-1].count == total {
+				ready++
+			}
+			a.mu.Unlock()
+		}
+		if ready == len(agents) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("only %d of %d watchers hold the full result in time", ready, len(agents))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// transport counts failed watch requests. Unless decoding, it also asks for
+// gzip itself, which stops net/http decompressing the response: on a host
+// standing in for hundreds, that work would swamp what is being measured.
+type transport struct {
+	http.RoundTripper
+	raw      bool
+	watchErr *atomic.Uint64
+}
+
+func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
+	watch := r.URL.Path == "/v1/services"
+	if watch && t.raw {
+		r = r.Clone(r.Context())
+		r.Header.Set("Accept-Encoding", "gzip")
+	}
+	resp, err := t.RoundTripper.RoundTrip(r)
+	if watch && err != nil && r.Context().Err() == nil {
+		t.watchErr.Add(1)
+	}
+	return resp, err
 }
 
 func (h *harness) setupServers(ctx context.Context) error {
@@ -318,8 +538,8 @@ func (h *harness) makeAgents() ([]*agent, error) {
 	agents := make([]*agent, h.o.agents)
 	base := uint64(time.Now().UnixNano())
 	for i := range agents {
-		name := fmt.Sprintf("h%05d", i)
-		a := &agent{i: i, name: name}
+		name := fmt.Sprintf("%s%05d", h.o.prefix, i)
+		a := &agent{i: i, name: name, decode: h.o.decodeEvery > 0 && i%h.o.decodeEvery == 0}
 		a.gen.Store(base)
 		a.node = model.Node{
 			Name: name, DC: "dc1", Address: fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255),
@@ -344,7 +564,7 @@ func (h *harness) makeAgents() ([]*agent, error) {
 				MinVersion: tls.VersionTLS13, RootCAs: h.pool, Certificates: []tls.Certificate{iss.TLS},
 			}
 		}
-		a.cl = client.New(&http.Client{Transport: tr}, h.servers...)
+		a.cl = client.New(&http.Client{Transport: &transport{tr, !a.decode, &h.watchErr}}, h.servers...)
 		agents[i] = a
 	}
 	return agents, nil
@@ -356,7 +576,7 @@ func (h *harness) push(ctx context.Context, a *agent, server string) error {
 	n.Services = append([]model.Service(nil), a.node.Services...)
 	a.mu.Unlock()
 	n.Generation = a.gen.Add(1)
-	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second) // as the real agent
 	defer cancel()
 	return a.cl.PutNode(cctx, server, n)
 }
@@ -385,47 +605,30 @@ func (h *harness) pushAll(ctx context.Context, a *agent) {
 	wg.Wait()
 }
 
-func (h *harness) registerAll(ctx context.Context, agents []*agent) error {
+// registerAll registers every agent and starts its heartbeats. A failed
+// registration is left for the heartbeats to repair.
+func (h *harness) registerAll(ctx context.Context, agents []*agent) {
 	sem := make(chan struct{}, h.o.registerPar)
 	var wg sync.WaitGroup
-	var failed atomic.Uint64
 	for _, a := range agents {
+		bctx, cancel := context.WithCancel(ctx)
+		a.cancel = cancel
 		sem <- struct{}{}
 		wg.Add(1)
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			for _, s := range h.servers {
-				if err := h.push(ctx, a, s); err != nil {
-					if failed.Add(1) == 1 {
-						fmt.Fprintln(os.Stderr, "first registration error:", err)
-					}
-				}
-			}
+			h.pushAll(bctx, a)
+			go h.beat(bctx, a)
 		}()
 	}
 	wg.Wait()
-	h.beatOK.Store(0)
-	h.beatErr.Store(0)
-	if f := failed.Load(); f > 0 {
-		return fmt.Errorf("%d registrations failed", f)
-	}
-	return nil
 }
 
-func (h *harness) watch(ctx context.Context, a *agent, ready *sync.WaitGroup) {
-	ch := a.cl.Watch(ctx, client.Query{Service: "web"}, client.WatchOptions{Decode: h.o.decode, First: a.i})
-	isReady := false
-	for r := range ch {
-		if !isReady && r.Count == h.o.agents {
-			isReady = true
-			ready.Done()
-		}
-		if t0 := h.t0.Load(); t0 != 0 && r.Count == h.want && a.seenAt.Load() == 0 {
-			a.seenAt.Store(r.At.UnixNano())
-		}
-	}
-	if !isReady {
-		ready.Done()
+func (h *harness) watch(ctx context.Context, a *agent) {
+	for r := range a.cl.Watch(ctx, client.Query{Service: "web"}, client.WatchOptions{Decode: a.decode, First: a.i}) {
+		a.mu.Lock()
+		a.events = append(a.events, event{r.At.UnixNano(), r.Count})
+		a.mu.Unlock()
 	}
 }
 
@@ -449,77 +652,55 @@ func (h *harness) beat(ctx context.Context, a *agent) {
 	}
 }
 
-func (h *harness) convergence(ctx context.Context, agents []*agent, what string, inject func()) error {
-	h.beatLat = h.beatLat[:0]
-	t0 := time.Now()
-	h.t0.Store(t0.UnixNano())
-	fmt.Printf("injecting: %s\n", what)
-	inject()
-
-	deadline := time.After(h.o.timeout)
-	tick := time.NewTicker(50 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		seen := 0
-		for _, a := range agents {
-			if a.seenAt.Load() != 0 {
-				seen++
-			}
-		}
-		if seen == len(agents) {
-			break
-		}
-		select {
-		case <-tick.C:
-		case <-deadline:
-			fmt.Printf("TIMEOUT: %d of %d watchers saw the failure within %v\n", seen, len(agents), h.o.timeout)
-			goto report
-		}
-	}
-report:
-	var lat []time.Duration
+// report prints and saves what was measured. Settling is timed from `from`:
+// the failure itself, or for churn the moment it was undone. It fails if any
+// watcher did not end with the right result.
+func (h *harness) report(res *result, agents []*agent, want int, t0, from time.Time) error {
+	var all, plain, decoded [][]event
 	for _, a := range agents {
-		if s := a.seenAt.Load(); s != 0 {
-			lat = append(lat, time.Duration(s-t0.UnixNano()))
+		a.mu.Lock()
+		ev := append([]event(nil), a.events...)
+		a.mu.Unlock()
+		all = append(all, ev)
+		if a.decode {
+			decoded = append(decoded, ev)
+		} else {
+			plain = append(plain, ev)
 		}
 	}
-	fmt.Printf("convergence over %d of %d watchers:\n", len(lat), len(agents))
-	printDist("  failure to observed", lat)
-	h.report()
-	return nil
-}
-
-func (h *harness) report() {
+	lat, missing := settleTimes(plain, want, from.UnixNano())
+	dec, decMissing := settleTimes(decoded, want, from.UnixNano())
+	res.Settle, res.SettleMissing = millis(lat), missing
+	res.Decode, res.DecodeMissing = millis(dec), decMissing
+	res.Smallest = smallest(all, t0.UnixNano())
+	res.BeatOK, res.BeatErr, res.WatchErr = h.beatOK.Load(), h.beatErr.Load(), h.watchErr.Load()
 	h.latMu.Lock()
-	lat := append([]time.Duration(nil), h.beatLat...)
+	beat := append([]time.Duration(nil), h.beatLat...)
 	h.latMu.Unlock()
-	fmt.Printf("heartbeats during measurement: ok=%d errors=%d\n", h.beatOK.Load(), h.beatErr.Load())
-	printDist("  heartbeat PUT latency", lat)
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	fmt.Printf("process: goroutines=%d heap=%dMB\n", runtime.NumGoroutine(), m.HeapAlloc>>20)
-	for i, s := range h.embed {
-		st := s.Catalog.Stats()
-		fmt.Printf("server %d: nodes=%d services=%d index=%d\n", i, st.Nodes, st.Services, st.Index)
-	}
-}
+	res.Beat = millis(beat)
 
-func printDist(label string, d []time.Duration) {
-	if len(d) == 0 {
-		fmt.Printf("%s: no samples\n", label)
-		return
+	if h.o.scenario == "churn" {
+		ch, chMissing := churnTimes(all, h.o.total, h.o.changes(), t0.UnixNano(), h.o.step(), from.UnixNano())
+		res.Churn, res.ChurnMissing = millis(ch), chMissing
+		printDist("change to observed, during churn", ch)
+		fmt.Printf("  not observed before the churn ended: %d\n", chMissing)
 	}
-	sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-	p := func(q float64) time.Duration { return d[min(len(d)-1, int(q*float64(len(d))))].Round(time.Millisecond) }
-	fmt.Printf("%s: n=%d p50=%v p90=%v p99=%v max=%v\n", label, len(d), p(0.5), p(0.9), p(0.99), d[len(d)-1].Round(time.Millisecond))
-}
-
-func waitFor(wg *sync.WaitGroup, timeout time.Duration, what string) {
-	done := make(chan struct{})
-	go func() { wg.Wait(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(timeout):
-		fmt.Fprintf(os.Stderr, "timed out waiting for %s\n", what)
+	fmt.Printf("settled on %d instances: %d of %d watchers\n", want, len(lat)+len(dec), len(agents))
+	printDist("  time to settle", lat)
+	if len(decoded) > 0 {
+		printDist("  time to settle, decoding", dec)
 	}
+	fmt.Printf("smallest result seen: %d\n", res.Smallest)
+	fmt.Printf("heartbeats: ok=%d errors=%d; failed watch requests=%d\n", res.BeatOK, res.BeatErr, res.WatchErr)
+	printDist("  heartbeat PUT latency", beat)
+	fmt.Printf("lease expirations per server: before=%v after=%v\n", res.ExpiredFrom, res.ExpiredTo)
+	if h.o.out != "" {
+		if err := res.write(h.o.out); err != nil {
+			return err
+		}
+	}
+	if n := missing + decMissing; n > 0 {
+		return fmt.Errorf("%d watchers did not settle", n)
+	}
+	return nil
 }
