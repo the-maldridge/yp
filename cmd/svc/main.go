@@ -14,9 +14,8 @@ import (
 	"time"
 
 	"svc/internal/agent"
-	"svc/internal/api"
-	"svc/internal/catalog"
 	"svc/internal/config"
+	"svc/internal/server"
 )
 
 func main() {
@@ -69,8 +68,9 @@ func runServer(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	cat := catalog.New()
-	srv := &http.Server{Addr: cfg.Listen, Handler: (&api.API{Catalog: cat}).Handler()}
+	s := server.New(cfg, slog.Default())
+	go s.Run(ctx)
+	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler()}
 	go func() {
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)

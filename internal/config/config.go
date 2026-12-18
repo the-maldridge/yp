@@ -48,6 +48,13 @@ type Agent struct {
 type Server struct {
 	DC     string `yaml:"dc"`
 	Listen string `yaml:"listen"`
+	// DefaultLease applies to nodes that do not state their own lease.
+	DefaultLease Duration `yaml:"default_lease"`
+	// SweepInterval is how often leases are checked; it adds at most this
+	// much to the time to detect a dead host.
+	SweepInterval Duration `yaml:"sweep_interval"`
+	// TombstoneTTL is how long deletions are remembered.
+	TombstoneTTL Duration `yaml:"tombstone_ttl"`
 }
 
 func load(path string, v any) error {
@@ -105,6 +112,15 @@ func LoadServer(path string) (*Server, error) {
 	}
 	if c.DC == "" {
 		return nil, fmt.Errorf("%s: dc is required", path)
+	}
+	if c.DefaultLease == 0 {
+		c.DefaultLease = Duration(30 * time.Second)
+	}
+	if c.SweepInterval == 0 {
+		c.SweepInterval = Duration(time.Second)
+	}
+	if c.TombstoneTTL == 0 {
+		c.TombstoneTTL = Duration(10 * time.Minute)
 	}
 	return &c, nil
 }

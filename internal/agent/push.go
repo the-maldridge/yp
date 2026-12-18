@@ -60,7 +60,7 @@ func (a *Agent) Snapshot() model.Node {
 	}
 	return model.Node{
 		Name: a.cfg.Node, DC: a.cfg.DC, Address: a.cfg.Address,
-		Generation: a.nextGen(), Services: svcs,
+		Generation: a.nextGen(), LeaseMS: time.Duration(a.cfg.Lease).Milliseconds(), Services: svcs,
 	}
 }
 
