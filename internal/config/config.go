@@ -4,9 +4,12 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"svc/internal/tlsid"
 )
 
 // Duration is a YAML-friendly time.Duration ("30s").
@@ -42,6 +45,19 @@ type Agent struct {
 	Lease Duration `yaml:"lease"`
 	// Rescan is the periodic service directory rescan interval.
 	Rescan Duration `yaml:"rescan"`
+	// TLS is the agent's client certificate and the CA that signs servers.
+	// Required when servers use https.
+	TLS *tlsid.Files `yaml:"tls"`
+}
+
+// Identity configures how a certificate is matched to a node name.
+type Identity struct {
+	// StripSuffixes are removed from the host-atom (first DNS label) of a
+	// certificate name before comparing it to the node name, e.g. ["-mgmt"]
+	// lets host1-mgmt.example.net speak for host1. Default: none.
+	StripSuffixes []string `yaml:"strip_suffixes"`
+	// AllowedDomains optionally restricts certificate names to these domains.
+	AllowedDomains []string `yaml:"allowed_domains"`
 }
 
 // Server is the configuration of `svc server`.
@@ -55,6 +71,14 @@ type Server struct {
 	SweepInterval Duration `yaml:"sweep_interval"`
 	// TombstoneTTL is how long deletions are remembered.
 	TombstoneTTL Duration `yaml:"tombstone_ttl"`
+	// TLS enables mTLS on Listen. Without it Listen serves plain HTTP and
+	// registration is unauthenticated, which is for development only.
+	TLS      *tlsid.Files `yaml:"tls"`
+	Identity Identity     `yaml:"identity"`
+	// PublicListen, if set, serves the read-only API, Prometheus SD, UI and
+	// metrics over plain HTTP, with no write endpoints. Put authentication in
+	// front of it where a site requires it.
+	PublicListen string `yaml:"public_listen"`
 }
 
 func load(path string, v any) error {
@@ -98,6 +122,16 @@ func LoadAgent(path string) (*Agent, error) {
 	case len(c.Servers) == 0:
 		return nil, fmt.Errorf("%s: at least one server is required", path)
 	}
+	if c.TLS != nil {
+		if err := c.TLS.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	for _, s := range c.Servers {
+		if strings.HasPrefix(s, "https://") && c.TLS == nil {
+			return nil, fmt.Errorf("%s: server %s is https but no tls is configured", path, s)
+		}
+	}
 	return &c, nil
 }
 
@@ -112,6 +146,11 @@ func LoadServer(path string) (*Server, error) {
 	}
 	if c.DC == "" {
 		return nil, fmt.Errorf("%s: dc is required", path)
+	}
+	if c.TLS != nil {
+		if err := c.TLS.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	if c.DefaultLease == 0 {
 		c.DefaultLease = Duration(30 * time.Second)

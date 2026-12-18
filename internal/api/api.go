@@ -33,16 +33,28 @@ type API struct {
 	enc encodedCache
 }
 
-// Handler returns the routed handler.
+// Handler returns the full API: reads and agent writes.
 func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("PUT /v1/agent/node", a.putNode)
 	mux.HandleFunc("DELETE /v1/agent/node", a.deleteNode)
+	a.reads(mux)
+	return mux
+}
+
+// ReadHandler returns only the read endpoints, for listeners that must not
+// accept registrations.
+func (a *API) ReadHandler() http.Handler {
+	mux := http.NewServeMux()
+	a.reads(mux)
+	return mux
+}
+
+func (a *API) reads(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/services", a.services)
 	mux.HandleFunc("GET /v1/nodes", a.nodes)
 	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.node)
 	mux.HandleFunc("GET /v1/dcs", a.dcs)
-	return mux
 }
 
 func (a *API) authorize(w http.ResponseWriter, r *http.Request, dc, node string) bool {

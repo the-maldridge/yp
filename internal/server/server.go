@@ -4,6 +4,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"svc/internal/api"
 	"svc/internal/catalog"
 	"svc/internal/config"
+	"svc/internal/tlsid"
 )
 
 // Server is one server process for a datacenter.
@@ -34,10 +36,48 @@ func New(cfg *config.Server, log *slog.Logger) *Server {
 	return &Server{Catalog: catalog.New(), cfg: cfg, log: log}
 }
 
-// Handler returns the API plus /metrics.
+// Authorizer returns the registration check, or nil if TLS is not configured
+// (development only: registration is then unauthenticated).
+//
+// A write is allowed only when the client presented a certificate that
+// verified against the CA, the node's datacenter is this server's, and one of
+// the certificate's DNS names speaks for the node (see tlsid.Matcher).
+func (s *Server) Authorizer() api.Authorizer {
+	if s.cfg.TLS == nil {
+		return nil
+	}
+	m := tlsid.Matcher{
+		StripSuffixes:  s.cfg.Identity.StripSuffixes,
+		AllowedDomains: s.cfg.Identity.AllowedDomains,
+	}
+	return func(r *http.Request, dc, node string) error {
+		names := tlsid.PeerNames(r.TLS)
+		if len(names) == 0 {
+			return errors.New("a verified client certificate is required")
+		}
+		if dc != s.cfg.DC {
+			return fmt.Errorf("%w: node dc %q is not this server's dc %q", api.ErrForbidden, dc, s.cfg.DC)
+		}
+		if !m.Match(node, names) {
+			return fmt.Errorf("%w: certificate names %v do not match node %q", api.ErrForbidden, names, node)
+		}
+		return nil
+	}
+}
+
+// Handler returns the full API (reads and agent writes) plus /metrics.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog}).Handler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer()}).Handler())
+	mux.HandleFunc("GET /metrics", s.metrics)
+	return mux
+}
+
+// PublicHandler returns the read-only API plus /metrics, for the plain HTTP
+// listener. It has no write endpoints.
+func (s *Server) PublicHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	return mux
 }
