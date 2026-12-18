@@ -45,6 +45,7 @@ type options struct {
 	caCert      string
 	caKey       string
 	genCA       string
+	serverNames string
 	lease       time.Duration
 	sweep       time.Duration
 	services    int
@@ -64,6 +65,7 @@ func main() {
 	flag.StringVar(&o.caCert, "ca-cert", "", "CA certificate that external servers trust (with -urls and tls)")
 	flag.StringVar(&o.caKey, "ca-key", "", "CA private key used to issue agent certificates")
 	flag.StringVar(&o.genCA, "gen-ca", "", "write a new test CA (ca.pem, ca.key) into this directory and exit")
+	flag.StringVar(&o.serverNames, "server-names", "", "with -gen-ca: also write server.crt and server.key valid for these comma-separated DNS names or IPs")
 	flag.DurationVar(&o.lease, "lease", 30*time.Second, "agent lease; renewals run at a third of it")
 	flag.DurationVar(&o.sweep, "sweep", time.Second, "embedded server lease sweep interval")
 	flag.IntVar(&o.services, "services", 5, "services per node; the first, web, is the watched one")
@@ -76,7 +78,7 @@ func main() {
 	flag.Parse()
 
 	if o.genCA != "" {
-		if err := writeCA(o.genCA); err != nil {
+		if err := writeCA(o.genCA, o.serverNames); err != nil {
 			fatal(err)
 		}
 		return
@@ -91,7 +93,7 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
-func writeCA(dir string) error {
+func writeCA(dir, serverNames string) error {
 	ca, err := devca.New("svcload test ca")
 	if err != nil {
 		return err
@@ -103,6 +105,33 @@ func writeCA(dir string) error {
 		return err
 	}
 	fmt.Printf("wrote %s/ca.pem and ca.key\n", dir)
+	if serverNames == "" {
+		return nil
+	}
+	var dns []string
+	var ips []net.IP
+	for _, n := range strings.Split(serverNames, ",") {
+		n = strings.TrimSpace(n)
+		if ip := net.ParseIP(n); ip != nil {
+			ips = append(ips, ip)
+		} else if n != "" {
+			dns = append(dns, n)
+		}
+	}
+	if len(dns) == 0 {
+		dns = []string{"svcload-server.dc1.example.net"} // a certificate needs one DNS name
+	}
+	iss, err := ca.Issue(dns, ips)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "server.crt"), iss.CertPEM, 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "server.key"), iss.KeyPEM, 0o600); err != nil {
+		return err
+	}
+	fmt.Printf("wrote %s/server.crt and server.key for DNS=%v IP=%v\n", dir, dns, ips)
 	return nil
 }
 
