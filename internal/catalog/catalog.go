@@ -8,6 +8,7 @@ package catalog
 import (
 	"context"
 	"reflect"
+	"sort"
 	"sync"
 	"time"
 
@@ -117,6 +118,65 @@ func (c *Catalog) Delete(dc, node string, gen uint64) bool {
 		deletedAt: c.now(),
 	}
 	return true
+}
+
+// ExpireLeases tombstones every live node whose agent has not pushed within
+// its lease (the node's own LeaseMS, or defaultTTL when unset) and returns the
+// names of the expired nodes. The tombstone keeps the node's generation, so
+// the agent's next push, which is newer, brings the node back.
+func (c *Catalog) ExpireLeases(defaultTTL time.Duration) []string {
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var expired []string
+	for k, e := range c.entries {
+		if e.deleted {
+			continue
+		}
+		ttl := defaultTTL
+		if e.node.LeaseMS > 0 {
+			ttl = time.Duration(e.node.LeaseMS) * time.Millisecond
+		}
+		if now.Sub(e.lastSeen) <= ttl {
+			continue
+		}
+		c.svcs.replace(k, serviceNames(e.node), nil)
+		c.entries[k] = &entry{
+			node:      model.Node{Name: k.node, DC: k.dc, Generation: e.node.Generation},
+			deleted:   true,
+			seq:       c.bump(),
+			deletedAt: now,
+		}
+		expired = append(expired, k.dc+"/"+k.node)
+	}
+	sort.Strings(expired)
+	return expired
+}
+
+// Stats summarizes the catalog for metrics.
+type Stats struct {
+	Index    uint64
+	Nodes    int
+	Services int
+	DCs      int
+}
+
+// Stats returns current counts of live records.
+func (c *Catalog) Stats() Stats {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	st := Stats{Index: c.index}
+	dcs := map[string]bool{}
+	for k, e := range c.entries {
+		if e.deleted {
+			continue
+		}
+		st.Nodes++
+		st.Services += len(e.node.Services)
+		dcs[k.dc] = true
+	}
+	st.DCs = len(dcs)
+	return st
 }
 
 // Sweep removes tombstones older than ttl and returns how many were removed.

@@ -101,8 +101,12 @@ type Node struct {
 	Address string `json:"address,omitempty"`
 	// Generation increases monotonically across pushes and agent restarts.
 	// Servers keep the highest generation seen.
-	Generation uint64    `json:"generation"`
-	Services   []Service `json:"services"`
+	Generation uint64 `json:"generation"`
+	// LeaseMS is how long, in milliseconds, the server keeps this node after
+	// the last push. The agent renews at a third of it. Zero means the
+	// server's default.
+	LeaseMS  int64     `json:"lease_ms,omitempty"`
+	Services []Service `json:"services"`
 }
 
 // Validate checks the node and all of its services.

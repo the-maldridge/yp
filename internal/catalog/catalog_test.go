@@ -182,3 +182,40 @@ func TestRenewalDoesNotBumpIndex(t *testing.T) {
 		t.Fatal("changed content must apply")
 	}
 }
+
+func TestExpireLeases(t *testing.T) {
+	c := New()
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+
+	short := node("short", "dc1", 1, svc("web", model.Passing))
+	short.LeaseMS = 1000
+	c.Upsert(short)
+	c.Upsert(node("dflt", "dc1", 1, svc("web", model.Passing)))
+
+	now = now.Add(900 * time.Millisecond)
+	if got := c.ExpireLeases(10 * time.Second); len(got) != 0 {
+		t.Fatalf("nothing should expire yet: %v", got)
+	}
+	now = now.Add(200 * time.Millisecond)
+	got := c.ExpireLeases(10 * time.Second)
+	if len(got) != 1 || got[0] != "dc1/short" {
+		t.Fatalf("expired: %v", got)
+	}
+	if r, _ := c.Services(Query{Service: "web"}); len(r) != 1 || r[0].Node != "dflt" {
+		t.Fatalf("remaining: %+v", r)
+	}
+
+	// A renewal keeps a node alive past its original deadline.
+	now = now.Add(9 * time.Second)
+	c.Upsert(node("dflt", "dc1", 2, svc("web", model.Passing)))
+	now = now.Add(9 * time.Second)
+	if got := c.ExpireLeases(10 * time.Second); len(got) != 0 {
+		t.Fatalf("renewed node expired: %v", got)
+	}
+
+	// An expired node returns with its next push.
+	if ch, _ := c.Upsert(node("short", "dc1", 2, svc("web", model.Passing))); !ch {
+		t.Fatal("expired node must come back on a newer generation")
+	}
+}
