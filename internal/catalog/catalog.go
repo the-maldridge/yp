@@ -34,6 +34,8 @@ type Catalog struct {
 	index   uint64
 	// changed is closed and replaced on every mutation.
 	changed chan struct{}
+	svcs    serviceIndex
+	cache   resultCache
 	now     func() time.Time
 }
 
@@ -42,6 +44,7 @@ func New() *Catalog {
 	return &Catalog{
 		entries: make(map[key]*entry),
 		changed: make(chan struct{}),
+		svcs:    newServiceIndex(),
 		now:     time.Now,
 	}
 }
@@ -75,16 +78,21 @@ func (c *Catalog) Upsert(n model.Node) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
+	var old map[string]struct{}
 	if e, ok := c.entries[k]; ok {
 		if n.Generation <= e.node.Generation {
 			return false, nil
 		}
-		if !e.deleted && sameContent(e.node, n) {
-			e.node.Generation = n.Generation
-			e.lastSeen = now
-			return false, nil
+		if !e.deleted {
+			if sameContent(e.node, n) {
+				e.node.Generation = n.Generation
+				e.lastSeen = now
+				return false, nil
+			}
+			old = serviceNames(e.node)
 		}
 	}
+	c.svcs.replace(k, old, serviceNames(n))
 	c.entries[k] = &entry{node: n, seq: c.bump(), lastSeen: now}
 	return true, nil
 }
@@ -98,6 +106,9 @@ func (c *Catalog) Delete(dc, node string, gen uint64) bool {
 	e, ok := c.entries[k]
 	if ok && (e.deleted || gen < e.node.Generation) {
 		return false
+	}
+	if ok {
+		c.svcs.replace(k, serviceNames(e.node), nil)
 	}
 	c.entries[k] = &entry{
 		node:      model.Node{Name: node, DC: dc, Generation: gen},
@@ -155,36 +166,79 @@ func (q Query) match(n *model.Node, s *model.Service) bool {
 	return true
 }
 
-// Services returns the instances matching q, sorted, and the index the result
-// reflects.
+// Services returns copies of the instances matching q, sorted, and the index
+// the result reflects. The copies may be modified by the caller; use
+// ServicesShared on hot paths.
 func (c *Catalog) Services(q Query) ([]model.Instance, uint64) {
-	out, idx, _ := c.query(q)
+	res, idx := c.ServicesShared(q)
+	out := make([]model.Instance, len(res))
+	for i := range res {
+		out[i] = res[i]
+		out[i].Service = cloneService(res[i].Service)
+	}
 	return out, idx
 }
 
-func (c *Catalog) query(q Query) ([]model.Instance, uint64, <-chan struct{}) {
+// ServicesShared is Services without the copy. The slice is shared with other
+// callers and with the catalog's cache, and must be treated as read-only.
+func (c *Catalog) ServicesShared(q Query) ([]model.Instance, uint64) {
+	r := c.lookup(q)
+	return r.res, r.idx
+}
+
+type lookupResult struct {
+	res []model.Instance
+	idx uint64
+	// rev identifies the result for cached queries; 0 means uncached.
+	rev  uint64
+	wake <-chan struct{}
+}
+
+func (c *Catalog) lookup(q Query) lookupResult {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	var out []model.Instance
-	for _, e := range c.entries {
-		if e.deleted {
-			continue
+	if q.Service == "" {
+		return lookupResult{res: c.scan(q, nil), idx: c.index, wake: c.changed}
+	}
+	ver := c.svcs.ver[q.Service]
+	ch := c.svcs.waitChan(q.Service)
+	cr := c.cache.get(q, ver, func() []model.Instance {
+		return c.scan(q, c.svcs.nodes[q.Service])
+	})
+	return lookupResult{res: cr.res, idx: c.index, rev: cr.rev, wake: ch}
+}
+
+// scan collects matching instances, from the given nodes or from everything.
+// The returned instances share tag and label storage with the catalog, whose
+// stored nodes are never modified in place.
+func (c *Catalog) scan(q Query, only map[key]struct{}) []model.Instance {
+	out := []model.Instance{}
+	visit := func(e *entry) {
+		if e == nil || e.deleted {
+			return
 		}
 		n := &e.node
 		if (q.DC != "" && n.DC != q.DC) || (q.Node != "" && n.Name != q.Node) {
-			continue
+			return
 		}
 		for i := range n.Services {
 			s := &n.Services[i]
 			if q.match(n, s) {
-				out = append(out, model.Instance{
-					Node: n.Name, DC: n.DC, Address: addr(n, s), Service: cloneService(*s),
-				})
+				out = append(out, model.Instance{Node: n.Name, DC: n.DC, Address: addr(n, s), Service: *s})
 			}
 		}
 	}
+	if only != nil {
+		for k := range only {
+			visit(c.entries[k])
+		}
+	} else {
+		for _, e := range c.entries {
+			visit(e)
+		}
+	}
 	model.SortInstances(out)
-	return out, c.index, c.changed
+	return out
 }
 
 func addr(n *model.Node, s *model.Service) string {
@@ -253,25 +307,30 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 
 // Watch delivers the current result of q, then a new result whenever it
 // changes. Intermediate states may be skipped; the latest is always delivered.
-// The channel is closed when ctx is done.
+// Results are shared between watchers and must not be modified. The channel is
+// closed when ctx is done.
+//
+// Watchers of a service are woken only by changes to that service, and the
+// result is computed once per change for all of them.
 func (c *Catalog) Watch(ctx context.Context, q Query) <-chan []model.Instance {
 	out := make(chan []model.Instance, 1)
 	go func() {
 		defer close(out)
 		var last []model.Instance
+		var lastRev uint64
 		first := true
 		for {
-			res, _, ch := c.query(q)
-			if first || !reflect.DeepEqual(res, last) {
+			r := c.lookup(q)
+			if first || (r.rev != 0 && r.rev != lastRev) || (r.rev == 0 && !reflect.DeepEqual(r.res, last)) {
 				select {
-				case out <- res:
+				case out <- r.res:
 				case <-ctx.Done():
 					return
 				}
-				last, first = res, false
+				last, lastRev, first = r.res, r.rev, false
 			}
 			select {
-			case <-ch:
+			case <-r.wake:
 			case <-ctx.Done():
 				return
 			}

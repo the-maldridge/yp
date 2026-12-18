@@ -141,7 +141,7 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		}
 		q.MaxHealth = mh
 	}
-	inst, idx := a.Catalog.Services(q)
+	inst, idx := a.Catalog.ServicesShared(q)
 	if inst == nil {
 		inst = []model.Instance{}
 	}
