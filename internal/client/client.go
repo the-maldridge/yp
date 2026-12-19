@@ -164,6 +164,11 @@ func (c *Client) services(ctx context.Context, server string, q Query, index uin
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
+		// The URL is long and differs from one request of a watch to the next.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return nil, err
 	}
 	defer resp.Body.Close()
@@ -206,6 +211,25 @@ func (c *Client) services(ctx context.Context, server string, q Query, index uin
 	return out, nil
 }
 
+// Get returns the current result of q from the first server that answers,
+// giving each at most perServer. If none does, the error says why for each.
+func (c *Client) Get(ctx context.Context, q Query, perServer time.Duration) (*Response, error) {
+	errs := []error{errors.New("no server answered")}
+	for _, server := range c.Servers {
+		sctx, cancel := context.WithTimeout(ctx, perServer)
+		r, err := c.Services(sctx, server, q, 0, true)
+		cancel()
+		if err == nil {
+			return r, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", server, err))
+	}
+	return nil, errors.Join(errs...)
+}
+
 // apply returns held with a delta applied. It does not modify held, which the
 // watch's reader may still be using.
 func apply(held []model.Instance, removed []model.InstanceKey, changed []model.Instance) []model.Instance {
@@ -238,6 +262,9 @@ type WatchOptions struct {
 	First int
 	// MinBackoff and MaxBackoff bound retry delay after errors.
 	MinBackoff, MaxBackoff time.Duration
+	// OnError, if set, is called with each failure, after which the watch
+	// tries again. It must not block.
+	OnError func(server string, err error)
 }
 
 // Watch delivers the current result of q and then each change, until ctx is
@@ -273,6 +300,9 @@ func (c *Client) Watch(ctx context.Context, q Query, opt WatchOptions) <-chan *R
 			if err != nil {
 				if ctx.Err() != nil {
 					return
+				}
+				if opt.OnError != nil {
+					opt.OnError(server, err)
 				}
 				// After a bad delta the same server can still give a full result.
 				if !errors.Is(err, errBadDelta) {

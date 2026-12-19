@@ -77,18 +77,27 @@ func (r *Reloader) Reload() error {
 	if err != nil {
 		return fmt.Errorf("load keypair: %w", err)
 	}
-	pem, err := os.ReadFile(r.files.CA)
+	pool, err := LoadCA(r.files.CA)
 	if err != nil {
 		return err
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(pem) {
-		return fmt.Errorf("%s: no certificates found", r.files.CA)
 	}
 	r.mu.Lock()
 	r.cert, r.pool, r.stamp = &cert, pool, st
 	r.mu.Unlock()
 	return nil
+}
+
+// LoadCA reads a PEM bundle of authorities.
+func LoadCA(path string) (*x509.CertPool, error) {
+	pem, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("%s: no certificates found", path)
+	}
+	return pool, nil
 }
 
 // Watch reloads when the files change, checking every interval, until ctx is

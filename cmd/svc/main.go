@@ -1,4 +1,4 @@
-// Command svc is the service discovery agent and server.
+// Command svc is the service discovery agent and server, and queries them.
 package main
 
 import (
@@ -33,6 +33,12 @@ func main() {
 		err = runAgent(ctx, os.Args[2:])
 	case "server":
 		err = runServer(ctx, os.Args[2:])
+	case "query", "watch":
+		// For people and pipelines, so no log format and no timestamps.
+		if err := runQuery(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "svc:", err)
+			os.Exit(1)
+		}
 	default:
 		usage()
 	}
@@ -43,7 +49,11 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: svc agent|server -config FILE")
+	fmt.Fprint(os.Stderr, `usage: svc agent|server -config FILE
+       svc query [flags] [SERVICE]
+       svc watch [flags] SERVICE
+Run svc query -h for the flags.
+`)
 	os.Exit(2)
 }
 
