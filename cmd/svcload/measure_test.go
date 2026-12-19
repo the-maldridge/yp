@@ -61,3 +61,19 @@ func TestSmallestIgnoresSetup(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestLostServerUnsettlesAWatcher(t *testing.T) {
+	ev := []event{{0, 9}, {5 * ms, lost}, {8 * ms, 9}}
+	if at, ok := settled(ev, 9); !ok || at != 8*ms {
+		t.Fatalf("settles when answered again, not before: %d %v", at, ok)
+	}
+	if _, ok := settled(ev[:2], 9); ok {
+		t.Fatal("a watcher without a server is not settled")
+	}
+	if got := smallest([][]event{ev}, 0); got != 9 {
+		t.Fatalf("losing a server is not an empty result: %d", got)
+	}
+	if lat, missing := churnTimes([][]event{ev}, 10, 2, 0, 0, 100*ms); len(lat) != 1 || missing != 1 {
+		t.Fatalf("losing a server observes no change: %v %d", lat, missing)
+	}
+}

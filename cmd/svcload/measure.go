@@ -11,7 +11,26 @@ import (
 // event is one result a watcher received: how many instances it held, and when.
 type event struct {
 	at    int64 // unix nanos
-	count int
+	count int   // or lost
+}
+
+// lost is the count of a watcher whose server stopped answering. It has the
+// stale result it last held, and is not settled until it is answered again.
+const lost = -1
+
+// sample is a timed operation and when it began.
+type sample struct {
+	at   int64 // unix nanos
+	took time.Duration
+}
+
+// split separates durations from start times, which become offsets from t0.
+func split(s []sample, t0 int64) (took, at []time.Duration) {
+	for _, v := range s {
+		took = append(took, v.took)
+		at = append(at, time.Duration(v.at-t0))
+	}
+	return took, at
 }
 
 // settled returns when a watcher reached want for the last time, provided it
@@ -54,7 +73,7 @@ func churnTimes(evs [][]event, total, changes int, t0 int64, step time.Duration,
 	for _, ev := range evs {
 		k := 0
 		for _, e := range ev {
-			if e.at < t0 || e.at >= end {
+			if e.at < t0 || e.at >= end || e.count == lost {
 				continue
 			}
 			for ; k < changes && e.count <= total-(k+1); k++ {
@@ -72,7 +91,7 @@ func smallest(evs [][]event, t0 int64) int {
 	low := -1
 	for _, ev := range evs {
 		for _, e := range ev {
-			if e.at >= t0 && (low < 0 || e.count < low) {
+			if e.at >= t0 && e.count != lost && (low < 0 || e.count < low) {
 				low = e.count
 			}
 		}
@@ -100,6 +119,9 @@ type result struct {
 	BeatOK      uint64    `json:"heartbeat_ok"`
 	BeatErr     uint64    `json:"heartbeat_errors"`
 	Beat        []float64 `json:"heartbeat_ms"`
+	BeatAt      []float64 `json:"heartbeat_start_ms"` // after t0, one per Beat
+	Handshake   []float64 `json:"handshake_ms"`
+	HandshakeAt []float64 `json:"handshake_start_ms"`
 	WatchErr    uint64    `json:"watch_errors"`
 	ExpiredFrom []int64   `json:"expirations_before"`
 	ExpiredTo   []int64   `json:"expirations_after"`

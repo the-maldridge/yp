@@ -27,8 +27,10 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -191,7 +193,7 @@ type harness struct {
 
 	beatOK, beatErr, watchErr atomic.Uint64
 	latMu                     sync.Mutex
-	beatLat                   []time.Duration
+	beats, handshakes         []sample
 }
 
 func (o options) validate() error {
@@ -271,7 +273,7 @@ func run(o options) error {
 	h.beatErr.Store(0)
 	h.watchErr.Store(0)
 	h.latMu.Lock()
-	h.beatLat = nil
+	h.beats, h.handshakes = nil, nil
 	h.latMu.Unlock()
 
 	// Every process stops at the same instant, so none withdraws its agents
@@ -436,26 +438,64 @@ func awaitWatchers(agents []*agent, total int, deadline time.Time) error {
 	}
 }
 
-// transport counts failed watch requests. Unless decoding, it also asks for
-// gzip itself, which stops net/http decompressing the response: on a host
-// standing in for hundreds, that work would swamp what is being measured.
+// transport observes one agent's requests. It notes when the agent's watch
+// loses its server and when it is next answered, and times TLS handshakes.
+// Unless the agent decodes, it also asks for gzip itself, which stops net/http
+// decompressing the response: on a host standing in for hundreds, that work
+// would swamp what is being measured.
 type transport struct {
 	http.RoundTripper
-	raw      bool
-	watchErr *atomic.Uint64
+	h    *harness
+	a    *agent
+	lost atomic.Bool
 }
 
 func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	watch := r.URL.Path == "/v1/services"
-	if watch && t.raw {
-		r = r.Clone(r.Context())
+	var start time.Time
+	r = r.WithContext(httptrace.WithClientTrace(r.Context(), &httptrace.ClientTrace{
+		TLSHandshakeStart: func() { start = time.Now() },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			if err == nil {
+				t.h.sample(&t.h.handshakes, start)
+			}
+		},
+	}))
+	if r.URL.Path != "/v1/services" {
+		return t.RoundTripper.RoundTrip(r)
+	}
+	if !t.a.decode {
+		r.Header = r.Header.Clone()
 		r.Header.Set("Accept-Encoding", "gzip")
 	}
 	resp, err := t.RoundTripper.RoundTrip(r)
-	if watch && err != nil && r.Context().Err() == nil {
-		t.watchErr.Add(1)
+	switch {
+	case err == nil:
+		// The client reports a result only if it differs from the last, so
+		// an unchanged one after an outage has to be noted here.
+		if n, cerr := strconv.Atoi(resp.Header.Get("X-Svc-Count")); cerr == nil && t.lost.Swap(false) {
+			t.a.saw(time.Now(), n)
+		}
+	case r.Context().Err() == nil:
+		t.h.watchErr.Add(1)
+		if !t.lost.Swap(true) {
+			t.a.saw(time.Now(), lost)
+		}
 	}
 	return resp, err
+}
+
+func (a *agent) saw(at time.Time, count int) {
+	a.mu.Lock()
+	a.events = append(a.events, event{at.UnixNano(), count})
+	a.mu.Unlock()
+}
+
+// sample records how long something that began at start has taken.
+func (h *harness) sample(to *[]sample, start time.Time) {
+	s := sample{start.UnixNano(), time.Since(start)}
+	h.latMu.Lock()
+	*to = append(*to, s)
+	h.latMu.Unlock()
 }
 
 func (h *harness) setupServers(ctx context.Context) error {
@@ -564,7 +604,7 @@ func (h *harness) makeAgents() ([]*agent, error) {
 				MinVersion: tls.VersionTLS13, RootCAs: h.pool, Certificates: []tls.Certificate{iss.TLS},
 			}
 		}
-		a.cl = client.New(&http.Client{Transport: &transport{tr, !a.decode, &h.watchErr}}, h.servers...)
+		a.cl = client.New(&http.Client{Transport: &transport{RoundTripper: tr, h: h, a: a}}, h.servers...)
 		agents[i] = a
 	}
 	return agents, nil
@@ -596,10 +636,7 @@ func (h *harness) pushAll(ctx context.Context, a *agent) {
 				return
 			}
 			h.beatOK.Add(1)
-			d := time.Since(t)
-			h.latMu.Lock()
-			h.beatLat = append(h.beatLat, d)
-			h.latMu.Unlock()
+			h.sample(&h.beats, t)
 		}()
 	}
 	wg.Wait()
@@ -626,9 +663,7 @@ func (h *harness) registerAll(ctx context.Context, agents []*agent) {
 
 func (h *harness) watch(ctx context.Context, a *agent) {
 	for r := range a.cl.Watch(ctx, client.Query{Service: "web"}, client.WatchOptions{Decode: a.decode, First: a.i}) {
-		a.mu.Lock()
-		a.events = append(a.events, event{r.At.UnixNano(), r.Count})
-		a.mu.Unlock()
+		a.saw(r.At, r.Count)
 	}
 }
 
@@ -675,9 +710,12 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	res.Smallest = smallest(all, t0.UnixNano())
 	res.BeatOK, res.BeatErr, res.WatchErr = h.beatOK.Load(), h.beatErr.Load(), h.watchErr.Load()
 	h.latMu.Lock()
-	beat := append([]time.Duration(nil), h.beatLat...)
+	beats, shakes := slices.Clone(h.beats), slices.Clone(h.handshakes)
 	h.latMu.Unlock()
-	res.Beat = millis(beat)
+	beat, beatAt := split(beats, t0.UnixNano())
+	shake, shakeAt := split(shakes, t0.UnixNano())
+	res.Beat, res.BeatAt = millis(beat), millis(beatAt)
+	res.Handshake, res.HandshakeAt = millis(shake), millis(shakeAt)
 
 	if h.o.scenario == "churn" {
 		ch, chMissing := churnTimes(all, h.o.total, h.o.changes(), t0.UnixNano(), h.o.step(), from.UnixNano())
@@ -693,6 +731,7 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	fmt.Printf("smallest result seen: %d\n", res.Smallest)
 	fmt.Printf("heartbeats: ok=%d errors=%d; failed watch requests=%d\n", res.BeatOK, res.BeatErr, res.WatchErr)
 	printDist("  heartbeat PUT latency", beat)
+	printDist("TLS handshakes since the failure", shake)
 	fmt.Printf("lease expirations per server: before=%v after=%v\n", res.ExpiredFrom, res.ExpiredTo)
 	if h.o.out != "" {
 		if err := res.write(h.o.out); err != nil {
