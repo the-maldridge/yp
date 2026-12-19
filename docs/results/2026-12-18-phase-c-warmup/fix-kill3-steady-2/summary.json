@@ -1,0 +1,245 @@
+{
+ "layout": "b3",
+ "scenario": "steady",
+ "agents": 8000,
+ "flags": [
+  "-duration",
+  "90s",
+  "-hold",
+  "40s"
+ ],
+ "kill": 3,
+ "t0": 1797646385.785841,
+ "killed_after_s": 0.45,
+ "restarted_after_s": 5.25,
+ "t1": 1797646516.1795235,
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "only_injected_expired": true,
+ "processes": 9,
+ "settle_ms": {
+  "n": 8000,
+  "p50": 37780.3,
+  "p90": 40573.6,
+  "p99": 42053.6,
+  "max": 42650.2
+ },
+ "settle_missing": 0,
+ "decode_ms": null,
+ "decode_missing": 0,
+ "churn_ms": null,
+ "churn_missing": 0,
+ "smallest_result": 8000,
+ "heartbeat_ok": 299766,
+ "heartbeat_errors": 12262,
+ "heartbeat_ms": {
+  "n": 299766,
+  "p50": 1.5,
+  "p90": 1.9,
+  "p99": 12.1,
+  "max": 70.7
+ },
+ "watch_errors": 98255,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "fanout_window_ms": [
+  0,
+  42650
+ ],
+ "heartbeat_fanout_ms": {
+  "n": 90011,
+  "p50": 1.5,
+  "p90": 8.1,
+  "p99": 17.1,
+  "max": 70.7
+ },
+ "handshake_ms": {
+  "n": 24033,
+  "p50": 5.7,
+  "p90": 9.6,
+  "p99": 17.8,
+  "max": 60.3
+ },
+ "hosts": {
+  "node1": {
+   "peak_cpu_pct": [
+    75,
+    73
+   ],
+   "peak_rx_MBps": 5.3,
+   "peak_tx_MBps": 31.2,
+   "tx_MB": 381,
+   "rx_MB": 118,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 4808.0,
+   "min_mem_avail_MB": 2344.0
+  },
+  "node2": {
+   "peak_cpu_pct": [
+    70,
+    68
+   ],
+   "peak_rx_MBps": 4.9,
+   "peak_tx_MBps": 30.1,
+   "tx_MB": 372,
+   "rx_MB": 117,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 3025.0,
+   "min_mem_avail_MB": 2347.0
+  },
+  "node3": {
+   "peak_cpu_pct": [
+    72,
+    72
+   ],
+   "peak_rx_MBps": 5.1,
+   "peak_tx_MBps": 31.0,
+   "tx_MB": 362,
+   "rx_MB": 117,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 3957.0,
+   "min_mem_avail_MB": 2345.0
+  },
+  "node4": {
+   "peak_cpu_pct": [
+    54,
+    52
+   ],
+   "peak_rx_MBps": 10.5,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 40,
+   "rx_MB": 125,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1730.0,
+   "min_mem_avail_MB": 2951.0
+  },
+  "node5": {
+   "peak_cpu_pct": [
+    52,
+    47
+   ],
+   "peak_rx_MBps": 10.3,
+   "peak_tx_MBps": 1.8,
+   "tx_MB": 40,
+   "rx_MB": 126,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1422.0,
+   "min_mem_avail_MB": 2951.0
+  },
+  "node6": {
+   "peak_cpu_pct": [
+    49,
+    45
+   ],
+   "peak_rx_MBps": 10.5,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 40,
+   "rx_MB": 126,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1083.0,
+   "min_mem_avail_MB": 6950.0
+  },
+  "node7": {
+   "peak_cpu_pct": [
+    55,
+    50
+   ],
+   "peak_rx_MBps": 10.6,
+   "peak_tx_MBps": 1.8,
+   "tx_MB": 40,
+   "rx_MB": 126,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1529.0,
+   "min_mem_avail_MB": 2944.0
+  },
+  "node8": {
+   "peak_cpu_pct": [
+    52,
+    51
+   ],
+   "peak_rx_MBps": 10.8,
+   "peak_tx_MBps": 1.9,
+   "tx_MB": 40,
+   "rx_MB": 125,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1603.0,
+   "min_mem_avail_MB": 2956.0
+  },
+  "node9": {
+   "peak_cpu_pct": [
+    54,
+    52
+   ],
+   "peak_rx_MBps": 10.4,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 39,
+   "rx_MB": 125,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1272.0,
+   "min_mem_avail_MB": 2926.0
+  },
+  "node10": {
+   "peak_cpu_pct": [
+    54,
+    48
+   ],
+   "peak_rx_MBps": 10.5,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 40,
+   "rx_MB": 125,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1258.0,
+   "min_mem_avail_MB": 2942.0
+  },
+  "node11": {
+   "peak_cpu_pct": [
+    22,
+    7
+   ],
+   "peak_rx_MBps": 10.1,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 37,
+   "rx_MB": 118,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 917.0,
+   "min_mem_avail_MB": 78885.0
+  },
+  "node12": {
+   "peak_cpu_pct": [
+    23,
+    7
+   ],
+   "peak_rx_MBps": 10.1,
+   "peak_tx_MBps": 1.7,
+   "tx_MB": 37,
+   "rx_MB": 118,
+   "rx_drop": 1.0,
+   "listen_drops": 0.0,
+   "retrans": 1384.0,
+   "min_mem_avail_MB": 78952.0
+  }
+ }
+}
