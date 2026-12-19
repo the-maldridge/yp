@@ -3,6 +3,7 @@ package catalog
 import (
 	"reflect"
 	"sync"
+	"time"
 
 	"svc/internal/model"
 )
@@ -93,8 +94,9 @@ const maxCached = 4096
 
 type cached struct {
 	ver uint64
-	// rev increases only when the result actually differs from the previous
-	// one, so a watcher can detect a change with one integer comparison.
+	// rev changes only when the result actually differs from the previous
+	// one, so a watcher can detect a change with one integer comparison. See
+	// resultCache.nextRev.
 	rev uint64
 	res []model.Instance
 }
@@ -103,12 +105,26 @@ type cached struct {
 type resultCache struct {
 	mu sync.Mutex
 	m  map[Query]*cached
+	// last is the newest revision given to any query.
+	last uint64
+}
+
+// clockVersion is the version number for now. Microseconds leave room for a
+// version per change and still fit exactly in a float64, as JSON readers need.
+func clockVersion(now time.Time) uint64 { return uint64(now.UnixMicro()) }
+
+// nextRev returns a revision never used before. Clients keep revisions for
+// longer than the cache, or the server, lives; one that came to mean another
+// result would leave them waiting on a result they do not have.
+func (rc *resultCache) nextRev(now time.Time) uint64 {
+	rc.last = max(rc.last+1, clockVersion(now))
+	return rc.last
 }
 
 // get returns the cached result for q at version ver, computing it with
 // compute if stale. Concurrent callers for the same stale query block on the
 // mutex and then hit the cache, so the work is done once per change.
-func (rc *resultCache) get(q Query, ver uint64, compute func() []model.Instance) *cached {
+func (rc *resultCache) get(q Query, ver uint64, now time.Time, compute func() []model.Instance) *cached {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	cur := rc.m[q]
@@ -116,12 +132,11 @@ func (rc *resultCache) get(q Query, ver uint64, compute func() []model.Instance)
 		return cur
 	}
 	res := compute()
-	next := &cached{ver: ver, res: res, rev: 1}
-	if cur != nil {
+	next := &cached{ver: ver, res: res}
+	if cur != nil && reflect.DeepEqual(cur.res, res) {
 		next.rev = cur.rev
-		if !reflect.DeepEqual(cur.res, res) {
-			next.rev++
-		}
+	} else {
+		next.rev = rc.nextRev(now)
 	}
 	if rc.m == nil || len(rc.m) >= maxCached {
 		rc.m = map[Query]*cached{}

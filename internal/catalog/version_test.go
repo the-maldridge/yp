@@ -1,0 +1,82 @@
+package catalog
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"svc/internal/model"
+)
+
+// mustChange fails unless a watcher holding version after is answered at once.
+func mustChange(t *testing.T, c *Catalog, q Query, after uint64, want int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	res, ver := c.Block(ctx, q, after)
+	if ver == after {
+		t.Fatalf("version %d was used again for a different result", after)
+	}
+	if len(res) != want {
+		t.Fatalf("got %d instances, want %d", len(res), want)
+	}
+}
+
+// A watcher that keeps its version across a wipe of the result cache must
+// still be told of a change.
+func TestVersionsSurviveACacheWipe(t *testing.T) {
+	c := New()
+	// A clock that stands still must not make versions repeat.
+	now := time.Now()
+	c.now = func() time.Time { return now }
+	q := Query{Service: "web"}
+	c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
+	_, held := c.Block(context.Background(), q, 0)
+
+	for i := range maxCached {
+		c.ServicesShared(Query{Service: fmt.Sprint("other", i)})
+	}
+	if c.cache.m[q] != nil {
+		t.Fatal("the cache was not wiped, so this tests nothing")
+	}
+	c.Upsert(node("b", "dc1", 1, svc("web", model.Passing)))
+	mustChange(t, c, q, held, 2)
+}
+
+// A version from before a restart must not match a different result after it,
+// whether or not the query names a service.
+func TestVersionsDifferAcrossARestart(t *testing.T) {
+	for _, q := range []Query{{Service: "web"}, {}} {
+		c := New()
+		c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
+		_, held := c.Block(context.Background(), q, 0)
+
+		time.Sleep(time.Millisecond)
+		c = New()
+		c.Upsert(node("b", "dc1", 1, svc("web", model.Passing), svc("db", model.Passing)))
+		want := 1
+		if q.Service == "" {
+			want = 2
+		}
+		mustChange(t, c, q, held, want)
+	}
+}
+
+// Version 0 means "holding nothing", so even an empty catalog must answer it.
+func TestEmptyCatalogAnswersAtOnce(t *testing.T) {
+	for _, q := range []Query{{Service: "web"}, {}} {
+		mustChange(t, New(), q, 0, 0)
+	}
+}
+
+// JSON readers such as browsers hold numbers as float64.
+func TestVersionsFitInAFloat64(t *testing.T) {
+	c := New()
+	c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
+	for _, q := range []Query{{Service: "web"}, {}} {
+		if _, v := c.Block(context.Background(), q, 0); v >= 1<<53 {
+			t.Fatalf("version %d does not fit", v)
+		}
+	}
+}

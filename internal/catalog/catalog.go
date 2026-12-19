@@ -32,7 +32,9 @@ type entry struct {
 type Catalog struct {
 	mu      sync.RWMutex
 	entries map[key]*entry
-	index   uint64
+	// index starts from the clock, so that a restarted server does not reuse
+	// the numbers its clients still hold, and then counts changes.
+	index uint64
 	// changed is closed and replaced on every mutation.
 	changed chan struct{}
 	svcs    serviceIndex
@@ -45,6 +47,7 @@ func New() *Catalog {
 	return &Catalog{
 		entries: make(map[key]*entry),
 		changed: make(chan struct{}),
+		index:   clockVersion(time.Now()),
 		svcs:    newServiceIndex(),
 		now:     time.Now,
 	}
@@ -262,7 +265,7 @@ func (c *Catalog) lookup(q Query) lookupResult {
 	}
 	ver := c.svcs.ver[q.Service]
 	ch := c.svcs.waitChan(q.Service)
-	cr := c.cache.get(q, ver, func() []model.Instance {
+	cr := c.cache.get(q, ver, c.now(), func() []model.Instance {
 		return c.scan(q, c.svcs.nodes[q.Service])
 	})
 	return lookupResult{res: cr.res, idx: c.index, rev: cr.rev, wake: ch}
@@ -368,12 +371,13 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 // Block implements a blocking query. It returns the current result of q and
 // its version as soon as the version differs from after, or when ctx is done
 // (returning the current result unchanged). A caller with no prior version
-// passes after=0 and returns immediately, since versions start at 1.
+// passes after=0 and returns immediately, since no version is 0.
 //
 // The version is the result revision for service queries, which moves only
 // when that service's result really changes, and the catalog index
-// otherwise. Versions are per server and may restart from 1 after a restart,
-// so callers must compare for inequality and never for order.
+// otherwise. A version is not used again for a different result, even after a
+// restart (unless the clock was set back). Versions are per server, so callers
+// must compare for inequality and never for order.
 func (c *Catalog) Block(ctx context.Context, q Query, after uint64) ([]model.Instance, uint64) {
 	for {
 		r := c.lookup(q)

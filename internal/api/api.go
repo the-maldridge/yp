@@ -177,7 +177,7 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	} else {
 		index = 0
 	}
-	// With no index given this returns at once: versions start at 1.
+	// With no index given this returns at once: no version is 0.
 	inst, ver := a.Catalog.Block(ctx, q, index)
 	e := a.enc.get(q, ver, inst)
 	w.Header().Set("X-Svc-Index", strconv.FormatUint(ver, 10))

@@ -40,7 +40,7 @@ func TestPushAndQuery(t *testing.T) {
 		t.Fatalf("put: %d %v", r.StatusCode, m)
 	}
 	r, m := do(t, "GET", s.URL+"/v1/services?service=web", "")
-	if r.StatusCode != 200 || len(m["instances"].([]any)) != 1 || r.Header.Get("X-Svc-Index") != "1" {
+	if r.StatusCode != 200 || len(m["instances"].([]any)) != 1 || r.Header.Get("X-Svc-Index") != itoa(uint64(m["index"].(float64))) {
 		t.Fatalf("services: %d %v %v", r.StatusCode, m, r.Header)
 	}
 	if _, m := do(t, "GET", s.URL+"/v1/dcs", ""); m["dcs"].([]any)[0] != "dc1" {

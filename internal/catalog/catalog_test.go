@@ -151,13 +151,14 @@ func TestWatch(t *testing.T) {
 func TestWait(t *testing.T) {
 	c := New()
 	done := make(chan uint64, 1)
-	go func() { done <- c.Wait(context.Background(), c.Index()) }()
+	before := c.Index()
+	go func() { done <- c.Wait(context.Background(), before) }()
 	time.Sleep(20 * time.Millisecond)
 	c.Upsert(node("a", "dc1", 1))
 	select {
 	case idx := <-done:
-		if idx != 1 {
-			t.Fatalf("index = %d", idx)
+		if idx != before+1 {
+			t.Fatalf("index went from %d to %d", before, idx)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Wait did not return")
