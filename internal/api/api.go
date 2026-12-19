@@ -29,6 +29,11 @@ var ErrForbidden = errors.New("forbidden")
 type API struct {
 	Catalog   *catalog.Catalog
 	Authorize Authorizer
+	// Ready reports whether the catalog is complete enough to answer from.
+	// While it is false reads fail with 503, so that clients try another
+	// server and keep the result they have; writes are still accepted. Nil
+	// means always ready.
+	Ready func() bool
 
 	enc encodedCache
 }
@@ -51,10 +56,20 @@ func (a *API) ReadHandler() http.Handler {
 }
 
 func (a *API) reads(mux *http.ServeMux) {
-	mux.HandleFunc("GET /v1/services", a.services)
-	mux.HandleFunc("GET /v1/nodes", a.nodes)
-	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.node)
-	mux.HandleFunc("GET /v1/dcs", a.dcs)
+	mux.HandleFunc("GET /v1/services", a.whenReady(a.services))
+	mux.HandleFunc("GET /v1/nodes", a.whenReady(a.nodes))
+	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.whenReady(a.node))
+	mux.HandleFunc("GET /v1/dcs", a.whenReady(a.dcs))
+}
+
+func (a *API) whenReady(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if a.Ready != nil && !a.Ready() {
+			httpError(w, http.StatusServiceUnavailable, "server is starting and its catalog is not complete yet")
+			return
+		}
+		h(w, r)
+	}
 }
 
 func (a *API) authorize(w http.ResponseWriter, r *http.Request, dc, node string) bool {

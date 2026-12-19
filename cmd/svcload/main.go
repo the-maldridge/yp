@@ -469,7 +469,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	resp, err := t.RoundTripper.RoundTrip(r)
 	switch {
-	case err == nil:
+	case err == nil && resp.StatusCode == http.StatusOK:
 		// The client reports a result only if it differs from the last, so
 		// an unchanged one after an outage has to be noted here.
 		if n, cerr := strconv.Atoi(resp.Header.Get("X-Svc-Count")); cerr == nil && t.lost.Swap(false) {

@@ -69,6 +69,12 @@ type Server struct {
 	// SweepInterval is how often leases are checked; it adds at most this
 	// much to the time to detect a dead host.
 	SweepInterval Duration `yaml:"sweep_interval"`
+	// Warmup is how long after starting the server refuses reads. It starts
+	// with an empty catalog, and until every agent has renewed its answers
+	// would say that most of the fleet is gone. Defaults to DefaultLease;
+	// raise it if agents use a lease more than three times that. 0s disables
+	// it.
+	Warmup *Duration `yaml:"warmup"`
 	// TombstoneTTL is how long deletions are remembered.
 	TombstoneTTL Duration `yaml:"tombstone_ttl"`
 	// TLS enables mTLS on Listen. Without it Listen serves plain HTTP and
@@ -154,6 +160,13 @@ func LoadServer(path string) (*Server, error) {
 	}
 	if c.DefaultLease == 0 {
 		c.DefaultLease = Duration(30 * time.Second)
+	}
+	if c.Warmup == nil {
+		w := c.DefaultLease
+		c.Warmup = &w
+	}
+	if *c.Warmup < 0 {
+		return nil, fmt.Errorf("%s: warmup must not be negative", path)
 	}
 	if c.SweepInterval == 0 {
 		c.SweepInterval = Duration(time.Second)

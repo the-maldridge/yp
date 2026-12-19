@@ -22,6 +22,8 @@ type Server struct {
 	Catalog *catalog.Catalog
 	cfg     *config.Server
 	log     *slog.Logger
+	// readyAt is when the catalog is taken to be complete.
+	readyAt time.Time
 
 	expirations atomic.Uint64
 	sweeps      atomic.Uint64
@@ -33,7 +35,24 @@ func New(cfg *config.Server, log *slog.Logger) *Server {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{Catalog: catalog.New(), cfg: cfg, log: log}
+	s := &Server{Catalog: catalog.New(), cfg: cfg, log: log, readyAt: time.Now()}
+	if cfg.Warmup != nil {
+		s.readyAt = s.readyAt.Add(time.Duration(*cfg.Warmup))
+	}
+	return s
+}
+
+// Ready reports whether the server has been up long enough for every live
+// agent to have registered. Until then it accepts registrations but refuses
+// reads.
+func (s *Server) Ready() bool { return !time.Now().Before(s.readyAt) }
+
+func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
+	if !s.Ready() {
+		http.Error(w, "warming up", http.StatusServiceUnavailable)
+		return
+	}
+	fmt.Fprintln(w, "ready")
 }
 
 // Authorizer returns the registration check, or nil if TLS is not configured
@@ -65,20 +84,22 @@ func (s *Server) Authorizer() api.Authorizer {
 	}
 }
 
-// Handler returns the full API (reads and agent writes) plus /metrics.
+// Handler returns the full API (reads and agent writes) plus /metrics and /ready.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer()}).Handler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready}).Handler())
 	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("GET /ready", s.ready)
 	return mux
 }
 
-// PublicHandler returns the read-only API plus /metrics, for the plain HTTP
-// listener. It has no write endpoints.
+// PublicHandler returns the read-only API plus /metrics and /ready, for the
+// plain HTTP listener. It has no write endpoints.
 func (s *Server) PublicHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog}).ReadHandler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("GET /ready", s.ready)
 	return mux
 }
 
@@ -112,7 +133,12 @@ func (s *Server) Run(ctx context.Context) {
 
 func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	st := s.Catalog.Stats()
+	ready := 0
+	if s.Ready() {
+		ready = 1
+	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	fmt.Fprintf(w, "# TYPE svc_ready gauge\nsvc_ready %d\n", ready)
 	fmt.Fprintf(w, "# TYPE svc_catalog_index gauge\nsvc_catalog_index %d\n", st.Index)
 	fmt.Fprintf(w, "# TYPE svc_catalog_nodes gauge\nsvc_catalog_nodes %d\n", st.Nodes)
 	fmt.Fprintf(w, "# TYPE svc_catalog_services gauge\nsvc_catalog_services %d\n", st.Services)
