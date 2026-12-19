@@ -1,0 +1,61 @@
+15:35:32 servers up, peer_ttl 1h
+15:36:08 steady ready; failure at 15:36:16
+15:37:20 steady exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 42294
+    dc1 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 65883, "p50": 1.5, "p99": 2.2, "max": 34.0}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 65733, "p50": 1.5, "p99": 2.2, "max": 24.9}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:37:25 health-1 ready; failure at 15:37:33
+15:38:09 health-1 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 25165
+    dc1 {"settle_ms": {"n": 3500, "p50": 156.1, "p99": 217.0, "max": 220.6}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37601, "p50": 1.5, "p99": 3.0, "max": 171.8}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 119.2, "p99": 170.1, "max": 178.1}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37600, "p50": 1.5, "p99": 4.6, "max": 201.9}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:38:15 health-2 ready; failure at 15:38:23
+15:38:59 health-2 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 24542
+    dc1 {"settle_ms": {"n": 3500, "p50": 164.1, "p99": 352.8, "max": 354.1}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37554, "p50": 1.5, "p99": 3.8, "max": 293.7}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 81.9, "p99": 220.6, "max": 240.4}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37642, "p50": 1.5, "p99": 3.3, "max": 209.8}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:39:04 health-3 ready; failure at 15:39:12
+15:39:49 health-3 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 24751
+    dc1 {"settle_ms": {"n": 3500, "p50": 99.0, "p99": 164.5, "max": 169.1}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37665, "p50": 1.5, "p99": 3.2, "max": 135.6}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 154.4, "p99": 220.1, "max": 226.1}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 37392, "p50": 1.5, "p99": 3.5, "max": 205.9}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:39:54 death ready; failure at 15:40:02
+15:40:54 death exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 6999 link bytes 33462
+    dc1 {"settle_ms": {"n": 3500, "p50": 28476.8, "p99": 28614.8, "max": 28623.4}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 53259, "p50": 1.5, "p99": 3.8, "max": 153.0}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 28463.0, "p99": 28518.4, "max": 28521.9}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 53241, "p50": 1.5, "p99": 3.0, "max": 182.2}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [1, 1, 1]]}
+15:40:59 churn-1 ready; failure at 15:41:07
+15:42:14 churn-1 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 105362
+    dc1 {"settle_ms": {"n": 3500, "p50": 860.2, "p99": 1192.1, "max": 1197.9}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 105000, "p50": 654.3, "p99": 1316.8, "max": 1417.9}, "churn_unseen": 0, "smallest_result": 6970, "heartbeat_ms": {"n": 69179, "p50": 1.5, "p99": 128.9, "max": 421.4}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 147.2, "p99": 505.6, "max": 524.1}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 105000, "p50": 126.0, "p99": 284.4, "max": 316.9}, "churn_unseen": 0, "smallest_result": 6970, "heartbeat_ms": {"n": 69222, "p50": 1.5, "p99": 139.6, "max": 450.0}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[1, 1, 1], [1, 1, 1]]}
+15:42:19 churn-5 ready; failure at 15:42:27
+15:43:35 churn-5 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 91053
+    dc1 {"settle_ms": {"n": 3500, "p50": 984.7, "p99": 1160.9, "max": 1230.9}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 520334, "p50": 702.3, "p99": 1276.0, "max": 1388.0}, "churn_unseen": 4666, "smallest_result": 6851, "heartbeat_ms": {"n": 68978, "p50": 1.5, "p99": 124.1, "max": 323.9}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 1145.6, "p99": 1404.5, "max": 1469.5}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 511000, "p50": 527.7, "p99": 1075.0, "max": 1251.9}, "churn_unseen": 14000, "smallest_result": 6854, "heartbeat_ms": {"n": 69813, "p50": 1.5, "p99": 155.8, "max": 419.6}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[1, 1, 1], [1, 1, 1]]}
+15:43:41 churn-10 ready; failure at 15:43:49
+15:44:58 churn-10 exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 100768
+    dc1 {"settle_ms": {"n": 3500, "p50": 921.1, "p99": 1171.4, "max": 1186.5}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 1037168, "p50": 714.7, "p99": 1296.9, "max": 1449.3}, "churn_unseen": 12832, "smallest_result": 6703, "heartbeat_ms": {"n": 69094, "p50": 1.5, "p99": 124.2, "max": 425.2}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 1152.6, "p99": 1287.8, "max": 1291.7}, "not_settled": 0, "wrong_lists": 0, "churn_ms": {"n": 1018500, "p50": 581.6, "p99": 1094.9, "max": 1212.2}, "churn_unseen": 31500, "smallest_result": 6709, "heartbeat_ms": {"n": 70678, "p50": 1.5, "p99": 253.4, "max": 463.1}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[1, 1, 1], [1, 1, 1]]}
+15:45:03 cut ready; failure at 15:45:11
+15:45:06    cut
+15:45:51    up
+15:46:13 cut exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 298197
+    dc1 {"settle_ms": {"n": 3500, "p50": 40460.2, "p99": 40557.3, "max": 40587.4}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 63632, "p50": 1.5, "p99": 2.9, "max": 190.9}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 115.3, "p99": 168.0, "max": 174.0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 63822, "p50": 1.5, "p99": 3.0, "max": 208.0}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[1, 1, 1], [1, 1, 1]]}
+15:46:17 cut-local ready; failure at 15:46:25
+15:46:25    cut
+15:47:10    up
+15:47:32 cut-local exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 344641
+    dc1 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 68747, "p50": 1.5, "p99": 2.4, "max": 45.8}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 68634, "p50": 1.5, "p99": 2.5, "max": 46.5}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[1, 1, 1], [1, 1, 1]]}
+15:47:37 kill ready; failure at 15:47:45
+15:47:45    kill 3
+15:48:05    start 3
+15:48:57 kill exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 106098
+    dc1 {"settle_ms": {"n": 3500, "p50": 163.0, "p99": 262.6, "max": 269.5}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 74175, "p50": 1.5, "p99": 2.6, "max": 212.3}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 138.0, "p99": 703.9, "max": 1025.0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 6999, "heartbeat_ms": {"n": 67285, "p50": 1.5, "p99": 14.3, "max": 524.7}, "heartbeat_errors": 7058, "watch_errors": 1168, "expired": [[1, 1, 1], [0, 1, 1]]}
+15:49:02 rolling ready; failure at 15:49:10
+15:49:10    cut
+15:49:15    restart 0
+15:49:55    restart 1
+15:50:35    restart 2
+15:51:20    up
+15:51:52 rolling exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 478444
+    dc1 {"settle_ms": {"n": 3500, "p50": 85620.5, "p99": 86525.7, "max": 87052.2}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 7000, "heartbeat_ms": {"n": 166854, "p50": 1.5, "p99": 20.1, "max": 1629.2}, "heartbeat_errors": 1769, "watch_errors": 7002, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 168695, "p50": 1.5, "p99": 2.2, "max": 40.0}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 1, 1], [0, 1, 1]]}
+15:51:52 DONE, failed runs: 0

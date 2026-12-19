@@ -1,0 +1,94 @@
+{
+ "run": "steady",
+ "injected_in": "dc2",
+ "t0": 1797716176.4458787,
+ "actions": [
+  [
+   0.0,
+   "bytes"
+  ],
+  [
+   58.0,
+   "compare"
+  ]
+ ],
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "identical_catalogs": 7000,
+ "dc1": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 0,
+   "p99": 0,
+   "max": 0
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": null,
+  "churn_unseen": 0,
+  "smallest_result": null,
+  "heartbeat_ms": {
+   "n": 65883,
+   "p50": 1.5,
+   "p99": 2.2,
+   "max": 34.0
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "dc2": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 0,
+   "p99": 0,
+   "max": 0
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": null,
+  "churn_unseen": 0,
+  "smallest_result": null,
+  "heartbeat_ms": {
+   "n": 65733,
+   "p50": 1.5,
+   "p99": 2.2,
+   "max": 24.9
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "link_bytes": 42294,
+ "link_seconds": 58.0
+}

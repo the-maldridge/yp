@@ -1,0 +1,14 @@
+15:52:03 servers up, peer_ttl 60s
+15:52:38 ttl ready; failure at 15:52:46
+15:52:46    cut
+15:54:06    up
+15:54:58 ttl exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 407151
+    dc1 {"settle_ms": {"n": 3500, "p50": 80716.8, "p99": 81194.7, "max": 81245.9}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 3500, "heartbeat_ms": {"n": 137274, "p50": 1.5, "p99": 4.0, "max": 546.2}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 80882.4, "p99": 81368.4, "max": 81420.0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": 3500, "heartbeat_ms": {"n": 137319, "p50": 1.5, "p99": 3.8, "max": 318.3}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:55:03 ttl-local ready; failure at 15:55:11
+15:55:11    cut
+15:56:31    up
+15:57:12 ttl-local exit [0, 0, 0, 0, 0, 0, 0, 0] catalogs identical: 7000 link bytes 403786
+    dc1 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 126420, "p50": 1.5, "p99": 2.2, "max": 84.2}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+    dc2 {"settle_ms": {"n": 3500, "p50": 0, "p99": 0, "max": 0}, "not_settled": 0, "wrong_lists": 0, "churn_ms": null, "churn_unseen": 0, "smallest_result": null, "heartbeat_ms": {"n": 126372, "p50": 1.5, "p99": 2.3, "max": 210.4}, "heartbeat_errors": 0, "watch_errors": 0, "expired": [[0, 0, 0], [0, 0, 0]]}
+15:57:12 DONE, failed runs: 0

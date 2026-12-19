@@ -1,0 +1,104 @@
+{
+ "run": "churn-1",
+ "injected_in": "dc2",
+ "t0": 1797716467.454793,
+ "actions": [
+  [
+   0.0,
+   "bytes"
+  ],
+  [
+   61.0,
+   "compare"
+  ]
+ ],
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "identical_catalogs": 7000,
+ "dc1": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 860.2,
+   "p99": 1192.1,
+   "max": 1197.9
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": {
+   "n": 105000,
+   "p50": 654.3,
+   "p99": 1316.8,
+   "max": 1417.9
+  },
+  "churn_unseen": 0,
+  "smallest_result": 6970,
+  "heartbeat_ms": {
+   "n": 69179,
+   "p50": 1.5,
+   "p99": 128.9,
+   "max": 421.4
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "dc2": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 147.2,
+   "p99": 505.6,
+   "max": 524.1
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": {
+   "n": 105000,
+   "p50": 126.0,
+   "p99": 284.4,
+   "max": 316.9
+  },
+  "churn_unseen": 0,
+  "smallest_result": 6970,
+  "heartbeat_ms": {
+   "n": 69222,
+   "p50": 1.5,
+   "p99": 139.6,
+   "max": 450.0
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    1,
+    1,
+    1
+   ],
+   [
+    1,
+    1,
+    1
+   ]
+  ]
+ },
+ "link_bytes": 105362,
+ "link_seconds": 61.0
+}

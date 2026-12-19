@@ -138,8 +138,8 @@ stop, since stopping them expires everyone.
 
 ## What this does not cover
 
-- Cross-datacenter replication is not implemented yet, so nothing here measures
-  it. A replication test plan follows that work.
+- Cross-datacenter replication, which came later and has its own
+  [results](results/2026-12-19-sites.md).
 - Simulated agents use the real protocol and client, not the agent's service
   file loading, health checks or template engine.
 - Template re-render and command run time are agent-side and unmeasured.

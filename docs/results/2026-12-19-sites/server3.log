@@ -1,0 +1,59 @@
+2026/12/19 21:35:30 INFO server listening with mTLS addr=192.168.32.13:18500 dc=dc2
+2026/12/19 21:35:30 INFO public read-only listener addr=192.168.32.13:18501
+2026/12/19 21:35:31 WARN lost the server being followed; trying the datacenter's others peer=dc1 server=https://192.168.32.21:29102 err="503 Service Unavailable: {\"error\":\"server is starting and its catalog is not complete yet\"}"
+2026/12/19 21:35:31 ERROR no server of a datacenter can be reached peer=dc1 err="503 Service Unavailable: {\"error\":\"server is starting and its catalog is not complete yet\"}" dropped_after=1h0m0s age=1s
+2026/12/19 21:36:03 INFO following a datacenter peer=dc1 server=https://192.168.32.21:29102 changed=3500
+2026/12/19 21:40:31 WARN lease expired node=dc2/dc2n9p0x00000
+2026/12/19 21:45:13 WARN lost the server being followed; trying the datacenter's others peer=dc1 server=https://192.168.32.21:29102 err="http2: client connection lost"
+2026/12/19 21:45:18 ERROR no server of a datacenter can be reached peer=dc1 err="net/http: TLS handshake timeout" dropped_after=1h0m0s age=26s
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45824: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45816: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45840: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45808: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45854: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45860: EOF
+2026/12/19 21:45:51 http: TLS handshake error from 192.168.32.21:45866: EOF
+2026/12/19 21:46:21 INFO following a datacenter peer=dc1 server=https://192.168.32.21:29102 changed=0
+2026/12/19 21:46:32 WARN lost the server being followed; trying the datacenter's others peer=dc1 server=https://192.168.32.21:29102 err="http2: client connection lost"
+2026/12/19 21:46:42 ERROR no server of a datacenter can be reached peer=dc1 err="net/http: TLS handshake timeout" dropped_after=1h0m0s age=20s
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:54020: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:53970: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:54032: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:53992: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:54006: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:54014: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:53988: EOF
+2026/12/19 21:47:10 http: TLS handshake error from 192.168.32.21:54028: EOF
+2026/12/19 21:47:11 INFO following a datacenter peer=dc1 server=https://192.168.32.21:29101 changed=0
+2026/12/19 21:48:05 INFO loaded the saved copy of a datacenter peer=dc1 nodes=3500 age=55s
+2026/12/19 21:48:05 INFO server listening with mTLS addr=192.168.32.13:18500 dc=dc2
+2026/12/19 21:48:05 INFO public read-only listener addr=192.168.32.13:18501
+2026/12/19 21:48:06 INFO following a datacenter peer=dc1 server=https://192.168.32.21:29103 changed=0
+2026/12/19 21:49:17 WARN lost the server being followed; trying the datacenter's others peer=dc1 server=https://192.168.32.21:29103 err="http2: client connection lost"
+2026/12/19 21:49:27 ERROR no server of a datacenter can be reached peer=dc1 err="net/http: TLS handshake timeout" dropped_after=1h0m0s age=20s
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32902: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32930: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32916: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33034: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33084: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32908: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32954: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33072: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32952: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32972: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33088: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33028: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32990: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32950: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33056: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33012: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32968: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32982: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33110: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33004: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33046: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:33098: EOF
+2026/12/19 21:51:20 http: TLS handshake error from 192.168.32.21:32940: EOF
+2026/12/19 21:51:20 INFO following a datacenter peer=dc1 server=https://192.168.32.21:29101 changed=0
+2026/12/19 21:51:52 WARN lost the server being followed; trying the datacenter's others peer=dc1 server=https://192.168.32.21:29101 err="unexpected EOF"
+2026/12/19 21:51:52 ERROR no server of a datacenter can be reached peer=dc1 err="dial tcp 192.168.32.21:29103: connect: connection refused" dropped_after=1h0m0s age=1s

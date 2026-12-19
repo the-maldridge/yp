@@ -1,6 +1,7 @@
 # Replicating between datacenters
 
-Status: built. The lab run in step 5 of [Order of work](#order-of-work) has not been done.
+Status: built, and tried in the lab with two sites of 3500 agents: see the
+[results](results/2026-12-19-sites.md).
 
 ## Goal
 

@@ -1,0 +1,94 @@
+{
+ "run": "health-2",
+ "injected_in": "dc2",
+ "t0": 1797716303.018122,
+ "actions": [
+  [
+   0.0,
+   "bytes"
+  ],
+  [
+   31.0,
+   "compare"
+  ]
+ ],
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "identical_catalogs": 7000,
+ "dc1": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 164.1,
+   "p99": 352.8,
+   "max": 354.1
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": null,
+  "churn_unseen": 0,
+  "smallest_result": 6999,
+  "heartbeat_ms": {
+   "n": 37554,
+   "p50": 1.5,
+   "p99": 3.8,
+   "max": 293.7
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "dc2": {
+  "settle_ms": {
+   "n": 3500,
+   "p50": 81.9,
+   "p99": 220.6,
+   "max": 240.4
+  },
+  "not_settled": 0,
+  "wrong_lists": 0,
+  "churn_ms": null,
+  "churn_unseen": 0,
+  "smallest_result": 6999,
+  "heartbeat_ms": {
+   "n": 37642,
+   "p50": 1.5,
+   "p99": 3.3,
+   "max": 209.8
+  },
+  "heartbeat_errors": 0,
+  "watch_errors": 0,
+  "expired": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "link_bytes": 24542,
+ "link_seconds": 31
+}

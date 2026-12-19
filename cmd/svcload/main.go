@@ -11,6 +11,9 @@
 // nanoseconds, the instant at which to act; all of them measure from it, so
 // their clocks must agree.
 //
+// A fleet can also span datacenters. Each process then belongs to one of them,
+// given by -dc, -urls and -total, and -watch-dc any makes its agents watch all.
+//
 // Simulated agents use the real HTTP protocol and the real client, not the
 // agent's file loading or health checking.
 package main
@@ -68,6 +71,9 @@ type options struct {
 	registerPar int
 	prefix      string
 	total       int
+	dc          string
+	watchDC     string
+	watchTotal  int
 	inject      bool
 	at          string
 	out         string
@@ -95,12 +101,18 @@ func main() {
 	flag.IntVar(&o.registerPar, "register-par", 256, "parallel registrations during setup")
 	flag.StringVar(&o.prefix, "prefix", "h", "node name prefix; must differ between processes sharing a fleet")
 	flag.IntVar(&o.total, "total", 0, "agents in the whole fleet, over all processes (0: just this one's)")
+	flag.StringVar(&o.dc, "dc", "dc1", "datacenter of the agents and their servers")
+	flag.StringVar(&o.watchDC, "watch-dc", "", "datacenter to watch, or any (default: the servers' own)")
+	flag.IntVar(&o.watchTotal, "watch-total", 0, "instances that a watcher should see before the failure, if other datacenters add to -total")
 	flag.BoolVar(&o.inject, "inject", true, "cause the failure in this process; false only observes")
 	flag.StringVar(&o.at, "at", "", "when to act: an RFC 3339 time, or stdin to read unix nanoseconds once ready (default: 2s after ready)")
 	flag.StringVar(&o.out, "out", "", "also write the measurements as JSON to this file")
 	flag.Parse()
 	if o.total == 0 {
 		o.total = o.agents
+	}
+	if o.watchTotal == 0 {
+		o.watchTotal = o.total
 	}
 
 	if o.genCA != "" {
@@ -259,7 +271,7 @@ func run(o options) error {
 	for _, a := range agents {
 		go h.watch(ctx, a)
 	}
-	if err := awaitWatchers(agents, o.total, deadline); err != nil {
+	if err := awaitWatchers(agents, o.watchTotal, deadline); err != nil {
 		return err
 	}
 	fmt.Printf("READY: %d watchers hold the full result after %v\n", o.agents, time.Since(start).Round(time.Millisecond))
@@ -280,7 +292,7 @@ func run(o options) error {
 
 	// Every process stops at the same instant, so none withdraws its agents
 	// while another is still measuring.
-	want, from := o.total, t0
+	want, from := o.watchTotal, t0
 	switch o.scenario {
 	case "health":
 		want--
@@ -405,7 +417,7 @@ func (h *harness) awaitFleet(ctx context.Context, a *agent, deadline time.Time) 
 		var got []int64
 		full := true
 		for _, s := range h.servers {
-			n, err := scrape(ctx, a.cl.HTTP, s, "svc_catalog_nodes")
+			n, err := scrape(ctx, a.cl.HTTP, s, fmt.Sprintf("svc_dc_nodes{dc=%q}", h.o.dc))
 			if err != nil {
 				n = -1
 			}
@@ -532,7 +544,7 @@ func (h *harness) setupServers(ctx context.Context) error {
 	}
 	for i := 0; i < o.servers; i++ {
 		cfg := &config.Server{
-			DC: "dc1", DefaultLease: config.Duration(o.lease), SweepInterval: config.Duration(o.sweep),
+			DC: o.dc, DefaultLease: config.Duration(o.lease), SweepInterval: config.Duration(o.sweep),
 			TombstoneTTL: config.Duration(10 * time.Minute),
 			Identity:     config.Identity{StripSuffixes: []string{"-mgmt"}},
 		}
@@ -587,7 +599,7 @@ func (h *harness) makeAgents() ([]*agent, error) {
 		a := &agent{i: i, name: name, decode: h.o.decodeEvery > 0 && i%h.o.decodeEvery == 0}
 		a.gen.Store(base)
 		a.node = model.Node{
-			Name: name, DC: "dc1", Address: fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255),
+			Name: name, DC: h.o.dc, Address: fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255),
 			LeaseMS: h.o.lease.Milliseconds(),
 		}
 		for s := 0; s < h.o.services; s++ {
@@ -601,7 +613,7 @@ func (h *harness) makeAgents() ([]*agent, error) {
 		}
 		var tc *tls.Config
 		if h.o.useTLS {
-			iss, err := h.ca.Issue([]string{name + "-mgmt.dc1.example.net"}, nil)
+			iss, err := h.ca.Issue([]string{name + "-mgmt." + h.o.dc + ".example.net"}, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -667,7 +679,7 @@ func (h *harness) registerAll(ctx context.Context, agents []*agent) {
 }
 
 func (h *harness) watch(ctx context.Context, a *agent) {
-	for r := range a.cl.Watch(ctx, client.Query{Service: "web"}, client.WatchOptions{Decode: a.decode, First: a.i}) {
+	for r := range a.cl.Watch(ctx, client.Query{Service: "web", DC: h.o.watchDC}, client.WatchOptions{Decode: a.decode, First: a.i}) {
 		a.saw(r.At, r.Count)
 		if a.decode {
 			a.mu.Lock()
@@ -685,7 +697,7 @@ func (h *harness) wrongLists(ctx context.Context, agents []*agent) (int, error) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	want, err := agents[0].cl.Services(ctx, h.servers[0], client.Query{Service: "web"}, 0, true)
+	want, err := agents[0].cl.Services(ctx, h.servers[0], client.Query{Service: "web", DC: h.o.watchDC}, 0, true)
 	if err != nil {
 		return 0, fmt.Errorf("fetching the list to compare with: %w", err)
 	}
@@ -752,7 +764,7 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	res.Handshake, res.HandshakeAt = millis(shake), millis(shakeAt)
 
 	if h.o.scenario == "churn" {
-		ch, chMissing := churnTimes(all, h.o.total, h.o.changes(), t0.UnixNano(), h.o.step(), from.UnixNano())
+		ch, chMissing := churnTimes(all, h.o.watchTotal, h.o.changes(), t0.UnixNano(), h.o.step(), from.UnixNano())
 		res.Churn, res.ChurnMissing = millis(ch), chMissing
 		printDist("change to observed, during churn", ch)
 		fmt.Printf("  not observed before the churn ended: %d\n", chMissing)
