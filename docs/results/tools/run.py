@@ -6,7 +6,7 @@ LAYOUT: a  three servers and one generator on node12, one CPU socket each
         b3 servers node1-3, generators node4-12
         b5 servers node1-5, generators node6-12
 --kill N kills the first N servers at the instant of the failure and starts
-them again --down seconds later. Stops only processes it started.
+them again --down seconds later; --lead makes that earlier by so many seconds. Stops only processes it started.
 """
 import gzip, json, math, os, re, signal, subprocess, sys, threading, time
 
@@ -46,7 +46,7 @@ def main():
         if name in a:
             i = a.index(name); v = a[i+1]; del a[i:i+2]; return float(v)
         return d
-    kill, down = int(opt("--kill", 0)), opt("--down", 5)
+    kill, down, lead = int(opt("--kill", 0)), opt("--down", 5), opt("--lead", 0)
     layout, scen, total, out, extra = a[0], a[1], int(a[2]), a[3], a[4:]
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out): os.remove(os.path.join(out, f))
@@ -92,11 +92,11 @@ def main():
         t0 = time.time() + 3; summary["t0"] = t0
         for g in gens: g.p.stdin.write(f"{int(t0*1e9)}\n"); g.p.stdin.flush()
         if kill:
-            time.sleep(max(0, t0 - time.time()))
+            time.sleep(max(0, t0 - lead - time.time()))
             ts = [threading.Thread(target=s.kill, args=("KILL",)) for s in sv[:kill]]
             [t.start() for t in ts]; [t.join() for t in ts]
             summary["killed_after_s"] = round(time.time()-t0, 2)
-            time.sleep(max(0, t0 + down - time.time()))
+            time.sleep(max(0, t0 - lead + down - time.time()))
             ts = [threading.Thread(target=start_server, args=(i,)) for i in range(kill)]
             [t.start() for t in ts]; [t.join() for t in ts]
             summary["restarted_after_s"] = round(time.time()-t0, 2)

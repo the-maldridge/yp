@@ -1,0 +1,240 @@
+{
+ "layout": "b3",
+ "scenario": "health",
+ "agents": 8000,
+ "flags": [],
+ "kill": 1,
+ "t0": 1797648164.8238456,
+ "killed_after_s": -0.7,
+ "restarted_after_s": 9.27,
+ "t1": 1797648235.2325153,
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "only_injected_expired": true,
+ "processes": 9,
+ "settle_ms": {
+  "n": 8000,
+  "p50": 1319.3,
+  "p90": 2829.3,
+  "p99": 3197.9,
+  "max": 3453.7
+ },
+ "settle_missing": 0,
+ "decode_ms": null,
+ "decode_missing": 0,
+ "churn_ms": null,
+ "churn_missing": 0,
+ "smallest_result": 7999,
+ "heartbeat_ok": 160777,
+ "heartbeat_errors": 7428,
+ "heartbeat_ms": {
+  "n": 160777,
+  "p50": 1.5,
+  "p90": 2.1,
+  "p99": 40.5,
+  "max": 3498.9
+ },
+ "watch_errors": 0,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "fanout_window_ms": [
+  0,
+  3454
+ ],
+ "heartbeat_fanout_ms": {
+  "n": 5632,
+  "p50": 19.2,
+  "p90": 256.0,
+  "p99": 2776.5,
+  "max": 3498.9
+ },
+ "handshake_ms": {
+  "n": 8000,
+  "p50": 6.0,
+  "p90": 8.5,
+  "p99": 11.5,
+  "max": 22.8
+ },
+ "hosts": {
+  "node1": {
+   "peak_cpu_pct": [
+    54,
+    49
+   ],
+   "peak_rx_MBps": 3.2,
+   "peak_tx_MBps": 2.6,
+   "tx_MB": 41,
+   "rx_MB": 65,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2713.0,
+   "min_mem_avail_MB": 2717.0
+  },
+  "node2": {
+   "peak_cpu_pct": [
+    64,
+    55
+   ],
+   "peak_rx_MBps": 6.1,
+   "peak_tx_MBps": 122.3,
+   "tx_MB": 813,
+   "rx_MB": 75,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1906.0,
+   "min_mem_avail_MB": 2019.0
+  },
+  "node3": {
+   "peak_cpu_pct": [
+    51,
+    39
+   ],
+   "peak_rx_MBps": 5.1,
+   "peak_tx_MBps": 120.7,
+   "tx_MB": 314,
+   "rx_MB": 57,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1429.0,
+   "min_mem_avail_MB": 2346.0
+  },
+  "node4": {
+   "peak_cpu_pct": [
+    40,
+    28
+   ],
+   "peak_rx_MBps": 27.6,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 131,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1727.0,
+   "min_mem_avail_MB": 2892.0
+  },
+  "node5": {
+   "peak_cpu_pct": [
+    42,
+    26
+   ],
+   "peak_rx_MBps": 28.2,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 22,
+   "rx_MB": 131,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1830.0,
+   "min_mem_avail_MB": 2925.0
+  },
+  "node6": {
+   "peak_cpu_pct": [
+    40,
+    28
+   ],
+   "peak_rx_MBps": 26.7,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 23,
+   "rx_MB": 132,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1724.0,
+   "min_mem_avail_MB": 6933.0
+  },
+  "node7": {
+   "peak_cpu_pct": [
+    41,
+    28
+   ],
+   "peak_rx_MBps": 26.5,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 132,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1587.0,
+   "min_mem_avail_MB": 2958.0
+  },
+  "node8": {
+   "peak_cpu_pct": [
+    41,
+    27
+   ],
+   "peak_rx_MBps": 26.6,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 132,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1576.0,
+   "min_mem_avail_MB": 2910.0
+  },
+  "node9": {
+   "peak_cpu_pct": [
+    39,
+    30
+   ],
+   "peak_rx_MBps": 27.3,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 131,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1612.0,
+   "min_mem_avail_MB": 2952.0
+  },
+  "node10": {
+   "peak_cpu_pct": [
+    44,
+    31
+   ],
+   "peak_rx_MBps": 27.5,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 131,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1695.0,
+   "min_mem_avail_MB": 2925.0
+  },
+  "node11": {
+   "peak_cpu_pct": [
+    11,
+    5
+   ],
+   "peak_rx_MBps": 21.6,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 21,
+   "rx_MB": 124,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1464.0,
+   "min_mem_avail_MB": 78881.0
+  },
+  "node12": {
+   "peak_cpu_pct": [
+    11,
+    3
+   ],
+   "peak_rx_MBps": 26.4,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 21,
+   "rx_MB": 123,
+   "rx_drop": 1.0,
+   "listen_drops": 0.0,
+   "retrans": 1413.0,
+   "min_mem_avail_MB": 78965.0
+  }
+ }
+}

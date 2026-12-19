@@ -1,0 +1,1 @@
+cd /tmp/claude-1000/-home-maldridge-src-svc/eb942888-6a85-43d9-9a0b-d430b6fba37d/scratchpad/stage; for n in $(seq 12); do (ssh -o BatchMode=yes -o LogLevel=ERROR -o VisualHostKey=no node$n 'mkdir -p ~/svc-loadtest' </dev/null && scp -q -o BatchMode=yes -o LogLevel=ERROR -o VisualHostKey=no -r svc svcload sample.py ca node$n:svc-loadtest/ || echo "node$n FAILED") & done; wait

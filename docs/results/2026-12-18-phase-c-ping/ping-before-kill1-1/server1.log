@@ -1,0 +1,2 @@
+2026/12/19 02:40:00 INFO server listening with mTLS addr=192.168.32.11:18500 dc=dc1
+2026/12/19 02:40:00 INFO public read-only listener addr=192.168.32.11:18501

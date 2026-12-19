@@ -1,0 +1,240 @@
+{
+ "layout": "b3",
+ "scenario": "health",
+ "agents": 8000,
+ "flags": [],
+ "kill": 1,
+ "t0": 1797648538.870918,
+ "killed_after_s": -0.7,
+ "restarted_after_s": 9.26,
+ "t1": 1797648609.2511811,
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "only_injected_expired": true,
+ "processes": 9,
+ "settle_ms": {
+  "n": 8000,
+  "p50": 1438.1,
+  "p90": 2980.8,
+  "p99": 3443.3,
+  "max": 3513.5
+ },
+ "settle_missing": 0,
+ "decode_ms": null,
+ "decode_missing": 0,
+ "churn_ms": null,
+ "churn_missing": 0,
+ "smallest_result": 7999,
+ "heartbeat_ok": 160776,
+ "heartbeat_errors": 7422,
+ "heartbeat_ms": {
+  "n": 160776,
+  "p50": 1.3,
+  "p90": 2.0,
+  "p99": 51.0,
+  "max": 3806.0
+ },
+ "watch_errors": 0,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "fanout_window_ms": [
+  0,
+  3514
+ ],
+ "heartbeat_fanout_ms": {
+  "n": 5844,
+  "p50": 18.7,
+  "p90": 399.3,
+  "p99": 2444.4,
+  "max": 3806.0
+ },
+ "handshake_ms": {
+  "n": 8001,
+  "p50": 6.1,
+  "p90": 8.7,
+  "p99": 11.8,
+  "max": 20.8
+ },
+ "hosts": {
+  "node1": {
+   "peak_cpu_pct": [
+    58,
+    52
+   ],
+   "peak_rx_MBps": 3.8,
+   "peak_tx_MBps": 2.9,
+   "tx_MB": 60,
+   "rx_MB": 99,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 785.0,
+   "min_mem_avail_MB": 2615.0
+  },
+  "node2": {
+   "peak_cpu_pct": [
+    62,
+    52
+   ],
+   "peak_rx_MBps": 6.8,
+   "peak_tx_MBps": 122.5,
+   "tx_MB": 841,
+   "rx_MB": 121,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 48.0,
+   "min_mem_avail_MB": 1953.0
+  },
+  "node3": {
+   "peak_cpu_pct": [
+    49,
+    43
+   ],
+   "peak_rx_MBps": 5.6,
+   "peak_tx_MBps": 112.6,
+   "tx_MB": 339,
+   "rx_MB": 100,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 104.0,
+   "min_mem_avail_MB": 2377.0
+  },
+  "node4": {
+   "peak_cpu_pct": [
+    48,
+    35
+   ],
+   "peak_rx_MBps": 27.8,
+   "peak_tx_MBps": 1.3,
+   "tx_MB": 36,
+   "rx_MB": 139,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2290.0,
+   "min_mem_avail_MB": 2829.0
+  },
+  "node5": {
+   "peak_cpu_pct": [
+    44,
+    34
+   ],
+   "peak_rx_MBps": 28.0,
+   "peak_tx_MBps": 1.3,
+   "tx_MB": 36,
+   "rx_MB": 138,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2232.0,
+   "min_mem_avail_MB": 2914.0
+  },
+  "node6": {
+   "peak_cpu_pct": [
+    43,
+    30
+   ],
+   "peak_rx_MBps": 25.0,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 36,
+   "rx_MB": 139,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2175.0,
+   "min_mem_avail_MB": 6896.0
+  },
+  "node7": {
+   "peak_cpu_pct": [
+    46,
+    35
+   ],
+   "peak_rx_MBps": 25.6,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 36,
+   "rx_MB": 140,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2176.0,
+   "min_mem_avail_MB": 2882.0
+  },
+  "node8": {
+   "peak_cpu_pct": [
+    42,
+    29
+   ],
+   "peak_rx_MBps": 26.2,
+   "peak_tx_MBps": 1.3,
+   "tx_MB": 36,
+   "rx_MB": 140,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2373.0,
+   "min_mem_avail_MB": 2901.0
+  },
+  "node9": {
+   "peak_cpu_pct": [
+    44,
+    32
+   ],
+   "peak_rx_MBps": 26.0,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 36,
+   "rx_MB": 140,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2246.0,
+   "min_mem_avail_MB": 2908.0
+  },
+  "node10": {
+   "peak_cpu_pct": [
+    44,
+    31
+   ],
+   "peak_rx_MBps": 25.4,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 36,
+   "rx_MB": 140,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2414.0,
+   "min_mem_avail_MB": 2819.0
+  },
+  "node11": {
+   "peak_cpu_pct": [
+    12,
+    4
+   ],
+   "peak_rx_MBps": 24.0,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 34,
+   "rx_MB": 132,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2284.0,
+   "min_mem_avail_MB": 78760.0
+  },
+  "node12": {
+   "peak_cpu_pct": [
+    11,
+    3
+   ],
+   "peak_rx_MBps": 25.1,
+   "peak_tx_MBps": 1.2,
+   "tx_MB": 34,
+   "rx_MB": 132,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 2286.0,
+   "min_mem_avail_MB": 78943.0
+  }
+ }
+}

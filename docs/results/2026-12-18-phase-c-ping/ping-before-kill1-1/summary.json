@@ -1,0 +1,240 @@
+{
+ "layout": "b3",
+ "scenario": "health",
+ "agents": 8000,
+ "flags": [],
+ "kill": 1,
+ "t0": 1797648041.1662223,
+ "killed_after_s": -0.75,
+ "restarted_after_s": 9.25,
+ "t1": 1797648111.556561,
+ "exit_codes": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "only_injected_expired": true,
+ "processes": 9,
+ "settle_ms": {
+  "n": 8000,
+  "p50": 1331.5,
+  "p90": 2949.7,
+  "p99": 3486.4,
+  "max": 3560.7
+ },
+ "settle_missing": 0,
+ "decode_ms": null,
+ "decode_missing": 0,
+ "churn_ms": null,
+ "churn_missing": 0,
+ "smallest_result": 7999,
+ "heartbeat_ok": 160799,
+ "heartbeat_errors": 7356,
+ "heartbeat_ms": {
+  "n": 160799,
+  "p50": 1.5,
+  "p90": 2.1,
+  "p99": 41.2,
+  "max": 3766.5
+ },
+ "watch_errors": 0,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "fanout_window_ms": [
+  0,
+  3561
+ ],
+ "heartbeat_fanout_ms": {
+  "n": 5737,
+  "p50": 19.1,
+  "p90": 234.5,
+  "p99": 2746.3,
+  "max": 3766.5
+ },
+ "handshake_ms": {
+  "n": 8000,
+  "p50": 5.9,
+  "p90": 8.5,
+  "p99": 11.1,
+  "max": 17.9
+ },
+ "hosts": {
+  "node1": {
+   "peak_cpu_pct": [
+    50,
+    46
+   ],
+   "peak_rx_MBps": 3.2,
+   "peak_tx_MBps": 2.6,
+   "tx_MB": 39,
+   "rx_MB": 62,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 787.0,
+   "min_mem_avail_MB": 2742.0
+  },
+  "node2": {
+   "peak_cpu_pct": [
+    51,
+    38
+   ],
+   "peak_rx_MBps": 5.7,
+   "peak_tx_MBps": 122.3,
+   "tx_MB": 743,
+   "rx_MB": 71,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 8.0,
+   "min_mem_avail_MB": 2117.0
+  },
+  "node3": {
+   "peak_cpu_pct": [
+    44,
+    36
+   ],
+   "peak_rx_MBps": 3.9,
+   "peak_tx_MBps": 89.8,
+   "tx_MB": 315,
+   "rx_MB": 56,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 18.0,
+   "min_mem_avail_MB": 2368.0
+  },
+  "node4": {
+   "peak_cpu_pct": [
+    41,
+    29
+   ],
+   "peak_rx_MBps": 24.9,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 22,
+   "rx_MB": 124,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1163.0,
+   "min_mem_avail_MB": 2924.0
+  },
+  "node5": {
+   "peak_cpu_pct": [
+    39,
+    28
+   ],
+   "peak_rx_MBps": 23.3,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 22,
+   "rx_MB": 126,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1109.0,
+   "min_mem_avail_MB": 2907.0
+  },
+  "node6": {
+   "peak_cpu_pct": [
+    39,
+    27
+   ],
+   "peak_rx_MBps": 24.3,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 21,
+   "rx_MB": 123,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1176.0,
+   "min_mem_avail_MB": 6940.0
+  },
+  "node7": {
+   "peak_cpu_pct": [
+    39,
+    26
+   ],
+   "peak_rx_MBps": 25.1,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 21,
+   "rx_MB": 123,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1178.0,
+   "min_mem_avail_MB": 2922.0
+  },
+  "node8": {
+   "peak_cpu_pct": [
+    43,
+    31
+   ],
+   "peak_rx_MBps": 23.2,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 21,
+   "rx_MB": 124,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1129.0,
+   "min_mem_avail_MB": 2932.0
+  },
+  "node9": {
+   "peak_cpu_pct": [
+    41,
+    25
+   ],
+   "peak_rx_MBps": 25.5,
+   "peak_tx_MBps": 1.1,
+   "tx_MB": 21,
+   "rx_MB": 123,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1222.0,
+   "min_mem_avail_MB": 2944.0
+  },
+  "node10": {
+   "peak_cpu_pct": [
+    41,
+    30
+   ],
+   "peak_rx_MBps": 23.5,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 22,
+   "rx_MB": 123,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1214.0,
+   "min_mem_avail_MB": 2933.0
+  },
+  "node11": {
+   "peak_cpu_pct": [
+    9,
+    3
+   ],
+   "peak_rx_MBps": 23.2,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 20,
+   "rx_MB": 118,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1150.0,
+   "min_mem_avail_MB": 78872.0
+  },
+  "node12": {
+   "peak_cpu_pct": [
+    10,
+    2
+   ],
+   "peak_rx_MBps": 24.9,
+   "peak_tx_MBps": 1.0,
+   "tx_MB": 21,
+   "rx_MB": 125,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1190.0,
+   "min_mem_avail_MB": 78951.0
+  }
+ }
+}
