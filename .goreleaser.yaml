@@ -1,0 +1,67 @@
+# Check with `goreleaser check`, and try with
+# `goreleaser release --snapshot --clean`, which publishes nothing.
+version: 2
+
+project_name: svc
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - main: ./cmd/svc
+    env:
+      - CGO_ENABLED=0 # static
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - name_template: "{{ .ProjectName }}-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    wrap_in_directory: true
+    builds_info: &info
+      owner: root
+      group: root
+      mtime: "{{ .CommitDate }}"
+    files:
+      - {src: packaging/README.md, dst: README.md, info: *info}
+      - {src: packaging/config, dst: config, info: *info}
+      - {src: packaging/systemd, dst: systemd, info: *info}
+      - {src: packaging/runit, dst: runit, info: *info}
+      - {src: docs/templates.md, dst: docs/templates.md, info: *info}
+
+checksum:
+  name_template: SHA256SUMS
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev.{{ .ShortCommit }}"
+
+dockers_v2:
+  - dockerfile: packaging/container/Dockerfile
+    images:
+      - ghcr.io/the-maldridge/svc
+    tags:
+      - "v{{ .Version }}"
+      - "{{ if and (not .Prerelease) (not .IsSnapshot) }}latest{{ end }}"
+    platforms: [linux/amd64, linux/arm64]
+    extra_files:
+      - packaging/container/state
+    labels:
+      org.opencontainers.image.title: svc
+      org.opencontainers.image.description: Service discovery server and agent
+      org.opencontainers.image.source: https://github.com/the-maldridge/svc
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+
+release:
+  github:
+    owner: the-maldridge
+    name: svc
+  prerelease: auto
+
+changelog:
+  use: git

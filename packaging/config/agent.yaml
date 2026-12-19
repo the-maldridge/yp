@@ -1,0 +1,26 @@
+# svc agent: runs on every host.
+dc: dc1
+#node: host1                   # default: the hostname
+address: 192.0.2.10            # where this host's services are reached
+
+# Every server of this datacenter; the agent registers with all of them.
+servers:
+- https://svc1.dc1.example.net:8500
+- https://svc2.dc1.example.net:8500
+- https://svc3.dc1.example.net:8500
+
+# One or more services to a file, *.yaml. Changes are noticed at once.
+services_dir: /etc/svc/services.d
+
+# Files are read again when they change. The certificate must name this node.
+tls:
+  cert: /etc/svc/tls/agent.crt
+  key: /etc/svc/tls/agent.key
+  ca: /etc/svc/tls/ca.crt      # signs the servers' certificates
+
+# Config files to keep up to date; see docs/templates.md.
+#templates:
+#- source: /etc/svc/templates/haproxy.cfg.j2
+#  dest: /etc/haproxy/haproxy.cfg
+#  check: [haproxy, -c, -f, "{file}"]
+#  reload: [systemctl, reload, haproxy]

@@ -1,0 +1,12 @@
+# Rename to *.yaml to use.
+name: web
+port: 8080
+tags: [prod]
+labels:
+  version: "1.2"
+check:
+  type: http                   # or tcp, or exec with a command: [...]
+  target: http://localhost:8080/healthz
+  interval: 10s
+  timeout: 5s
+  failures: 2                  # in a row, before it stops being passing

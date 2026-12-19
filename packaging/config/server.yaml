@@ -1,0 +1,27 @@
+# svc server: run three or so in each datacenter. They need not know each other.
+dc: dc1
+listen: ":8500"
+
+# Serves the web pages, the read-only API and /metrics over plain HTTP, without
+# authentication. The same are on the port above, over TLS.
+#public_listen: ":8501"
+
+# Files are read again when they change. The certificate must be valid for the
+# names that agents use in `servers`.
+tls:
+  cert: /etc/svc/tls/server.crt
+  key: /etc/svc/tls/server.key
+  ca: /etc/svc/tls/ca.crt      # signs the agents' certificates
+
+# An agent may register only a node that its certificate names.
+#identity:
+#  strip_suffixes: ["-mgmt"]   # host1-mgmt.example.net may register host1
+#  allowed_domains: [example.net]
+
+# Other datacenters, whose nodes are copied here. List them on every server.
+#state_dir: /var/lib/svc
+#peer_ttl: 1h                  # unreachable for this long means dead
+#peers:
+#- dc: dc2
+#  servers: ["https://svc1.dc2.example.net:8500", "https://svc2.dc2.example.net:8500"]
+#  ca: /etc/svc/tls/dc2-ca.crt # default: the CA above

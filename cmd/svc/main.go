@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -20,6 +22,20 @@ import (
 	"svc/internal/server"
 	"svc/internal/tlsid"
 )
+
+// version is set by the release build.
+var version string
+
+func versionText() string {
+	v := version
+	if v == "" {
+		v = "unknown"
+		if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
+			v = bi.Main.Version
+		}
+	}
+	return fmt.Sprintf("svc %s (%s, %s/%s)", v, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -40,6 +56,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, "svc:", err)
 			os.Exit(1)
 		}
+	case "version":
+		fmt.Println(versionText())
 	default:
 		usage()
 	}
@@ -54,6 +72,7 @@ func usage() {
        svc query [flags] [SERVICE]
        svc watch [flags] SERVICE
        svc render [flags] TEMPLATE
+       svc version
 Run svc query -h or svc render -h for the flags.
 `)
 	os.Exit(2)
