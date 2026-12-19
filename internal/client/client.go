@@ -128,7 +128,8 @@ type Response struct {
 	// Count is the number of instances, available even when the body was not
 	// decoded.
 	Count int
-	// Instances is nil when decoding was skipped.
+	// Instances is nil when decoding was skipped. A watch builds its next
+	// result from this one, so do not modify it.
 	Instances []model.Instance
 	// Server is the server that answered.
 	Server string
@@ -140,7 +141,19 @@ type Response struct {
 // client's Wait, until the result differs from the one identified by index.
 // With decode false the body is consumed but not parsed.
 func (c *Client) Services(ctx context.Context, server string, q Query, index uint64, decode bool) (*Response, error) {
+	return c.services(ctx, server, q, index, decode, nil)
+}
+
+// errBadDelta means that a server's delta does not fit the result held.
+var errBadDelta = errors.New("delta does not fit the result held")
+
+// services is Services, except that if held is not nil it is the result that
+// index identifies, and the server may answer with the difference from it.
+func (c *Client) services(ctx context.Context, server string, q Query, index uint64, decode bool, held *Response) (*Response, error) {
 	v := q.values()
+	if held != nil {
+		v.Set("delta", "1")
+	}
 	if index > 0 {
 		v.Set("index", strconv.FormatUint(index, 10))
 		v.Set("wait", c.Wait.String())
@@ -164,20 +177,57 @@ func (c *Client) Services(ctx context.Context, server string, q Query, index uin
 	}
 	out := &Response{Index: idx, Server: server}
 	out.Count, _ = strconv.Atoi(resp.Header.Get("X-Svc-Count"))
+	since := resp.Header.Get("X-Svc-Since")
+	if since != "" && (held == nil || since != strconv.FormatUint(index, 10)) {
+		return nil, errBadDelta
+	}
 	if decode {
 		var body struct {
-			Instances []model.Instance `json:"instances"`
+			Instances []model.Instance    `json:"instances"`
+			Removed   []model.InstanceKey `json:"removed"`
+			Changed   []model.Instance    `json:"changed"`
 		}
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			return nil, err
 		}
-		out.Instances = body.Instances
-		out.Count = len(body.Instances)
+		if since != "" {
+			out.Instances = apply(held.Instances, body.Removed, body.Changed)
+			if len(out.Instances) != out.Count {
+				return nil, errBadDelta
+			}
+		} else {
+			out.Instances = body.Instances
+			out.Count = len(body.Instances)
+		}
 	} else if _, err := io.Copy(io.Discard, resp.Body); err != nil {
 		return nil, err
 	}
 	out.At = time.Now()
 	return out, nil
+}
+
+// apply returns held with a delta applied. It does not modify held, which the
+// watch's reader may still be using.
+func apply(held []model.Instance, removed []model.InstanceKey, changed []model.Instance) []model.Instance {
+	if len(removed) == 0 && len(changed) == 0 {
+		return held
+	}
+	drop := make(map[model.InstanceKey]bool, len(removed)+len(changed))
+	for _, k := range removed {
+		drop[k] = true
+	}
+	for i := range changed {
+		drop[changed[i].Key()] = true
+	}
+	out := make([]model.Instance, 0, len(held)+len(changed))
+	for i := range held {
+		if !drop[held[i].Key()] {
+			out = append(out, held[i])
+		}
+	}
+	out = append(out, changed...)
+	model.SortInstances(out)
+	return out
 }
 
 // WatchOptions tunes Watch.
@@ -195,7 +245,8 @@ type WatchOptions struct {
 //
 // Each server numbers results itself, so after failing over to another server
 // the watch fetches afresh and delivers a result only if it differs from the
-// last one delivered; it never resumes from another server's index.
+// last one delivered; it never resumes from another server's index. While it
+// follows one server it is sent only what changed, if that server can tell.
 func (c *Client) Watch(ctx context.Context, q Query, opt WatchOptions) <-chan *Response {
 	if opt.MinBackoff == 0 {
 		opt.MinBackoff = 100 * time.Millisecond
@@ -207,44 +258,51 @@ func (c *Client) Watch(ctx context.Context, q Query, opt WatchOptions) <-chan *R
 	go func() {
 		defer close(out)
 		var (
-			cur      = opt.First
-			index    uint64
-			last     *Response
-			backoff  = opt.MinBackoff
-			switched = true // true when the next answer comes from a server we have not followed
+			cur     = opt.First
+			last    *Response // last delivered
+			held    *Response // latest from the server being followed, nil if none
+			backoff = opt.MinBackoff
 		)
 		for ctx.Err() == nil {
 			server := c.Servers[cur%len(c.Servers)]
-			r, err := c.Services(ctx, server, q, index, opt.Decode)
+			var index uint64
+			if held != nil {
+				index = held.Index
+			}
+			r, err := c.services(ctx, server, q, index, opt.Decode, held)
 			if err != nil {
 				if ctx.Err() != nil {
 					return
 				}
-				cur++
-				index, switched = 0, true
+				// After a bad delta the same server can still give a full result.
+				if !errors.Is(err, errBadDelta) {
+					cur++
+				}
+				held = nil
 				sleep(ctx, jitter(backoff))
 				backoff = min(backoff*2, opt.MaxBackoff)
 				continue
 			}
 			backoff = opt.MinBackoff
-			if changed(last, r, switched, opt.Decode) {
+			if changed(last, held, r, opt.Decode) {
 				deliver(out, r)
 				last = r
 			}
-			index, switched = r.Index, false
+			held = r
 		}
 	}()
 	return out
 }
 
-// changed reports whether r should be delivered after last.
-func changed(last, r *Response, switched, decode bool) bool {
+// changed reports whether r should be delivered after last. held is the result
+// before r from the same server, or nil if r is the first from it.
+func changed(last, held, r *Response, decode bool) bool {
 	if last == nil {
 		return true
 	}
-	if !switched {
+	if held != nil {
 		// Same server: a returned index equal to the one asked for is a timeout.
-		return r.Index != last.Index
+		return r.Index != held.Index
 	}
 	if decode {
 		return !reflect.DeepEqual(last.Instances, r.Instances)
