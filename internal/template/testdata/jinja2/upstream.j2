@@ -1,0 +1,6 @@
+{%- set hosts = service("web") -%}
+upstream web {
+{%- for s in hosts if s.service.health == "passing" %}
+  server {{ "%s:%d" | format(s.address, s.service.port) }};  # {{ loop.index }}/{{ loop.length }}{{ "" if loop.last else "," }}
+{%- endfor %}
+}

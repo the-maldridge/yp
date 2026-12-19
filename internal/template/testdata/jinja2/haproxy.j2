@@ -1,0 +1,8 @@
+# managed
+{% for s in service("web") | sort(attribute="node") %}
+    server {{ s.node }} {{ s.address }}:{{ s.service.port }} check{% if "canary" in s.service.tags %} weight 10{% endif %}
+
+{% else %}
+    # none
+{% endfor %}
+end

@@ -1,0 +1,4 @@
+{% for i in range(1, 8, 3) %}{{ i }},{% endfor %}{{ range(3)|list|length }}{% for i in range(3, 0, -1) %}{{ i }}{% endfor %}
+{% raw %}{{ kept }}{% endraw %}
+{% with a = 1 %}{{ a }}{% endwith %}
+{% filter upper %}x{% endfilter %}

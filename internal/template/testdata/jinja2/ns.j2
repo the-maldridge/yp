@@ -1,0 +1,1 @@
+{% set ns = namespace(n=0) %}{% for s in service("web") %}{% set ns.n = ns.n + s.service.port %}{% endfor %}{{ ns.n }} {{ 7 // 2 }} {{ 7 / 2 }} {{ 2 ** 3 }} {{ 7 % 3 }}

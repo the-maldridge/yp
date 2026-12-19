@@ -213,3 +213,18 @@ func TestWatchSaysWhyItIsWaiting(t *testing.T) {
 		t.Fatal("watch without a service must fail")
 	}
 }
+
+func TestRenderCommand(t *testing.T) {
+	_, url := setup(t)
+	path := filepath.Join(t.TempDir(), "in.j2")
+	os.WriteFile(path, []byte(`{% for s in service("web", health="any") %}{{ s.node }}:{{ s.service.port }} {% endfor %}`), 0o600)
+	var out bytes.Buffer
+	if err := runQuery(t.Context(), "render", []string{"-server", url, path}, &out, &out); err != nil || out.String() != "a:80 b:80 " {
+		t.Fatalf("%q %v", out.String(), err)
+	}
+	out.Reset()
+	os.WriteFile(path, []byte(`x{{ nosuch }}`), 0o600)
+	if err := runQuery(t.Context(), "render", []string{path, "-server", url}, &out, &out); err == nil || out.String() != "" {
+		t.Fatalf("%q %v", out.String(), err)
+	}
+}

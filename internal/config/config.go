@@ -4,6 +4,8 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,6 +50,68 @@ type Agent struct {
 	// TLS is the agent's client certificate and the CA that signs servers.
 	// Required when servers use https.
 	TLS *tlsid.Files `yaml:"tls"`
+	// Templates are the files to write from templates.
+	Templates []Template `yaml:"templates"`
+}
+
+// CheckFile stands for the new file's name in a template's check command.
+const CheckFile = "{file}"
+
+// Template is a file that the agent writes from a Jinja2 template and keeps up
+// to date with the services it lists.
+type Template struct {
+	// Source is the template. An edit is noticed within the agent's rescan
+	// interval.
+	Source string `yaml:"source"`
+	// Dest is the file to write. Its directory must exist.
+	Dest string `yaml:"dest"`
+	// Mode is Dest's permissions, such as "0640". By default they are left as
+	// they are, or 0644 for a new file. The owner is always left as it is.
+	Mode string `yaml:"mode"`
+	// Check is a command run before a new file is put in place, with {file}
+	// replaced by its name. If it fails, the old file stays.
+	Check []string `yaml:"check"`
+	// Reload is a command run after Dest has changed, and again with growing
+	// pauses until it works. Commands are not run by a shell.
+	Reload []string `yaml:"reload"`
+	// MinInterval is the least time between a write and the next one due to
+	// services changing. Defaults to 5s; a change after a quiet spell is
+	// written at once.
+	MinInterval Duration `yaml:"min_interval"`
+}
+
+// FileMode returns the configured mode, or false if there is none.
+func (t *Template) FileMode() (os.FileMode, bool) {
+	m, err := strconv.ParseUint(t.Mode, 8, 32)
+	return os.FileMode(m), err == nil && t.Mode != ""
+}
+
+func validateTemplates(ts []Template) error {
+	dests := map[string]bool{}
+	for i := range ts {
+		t := &ts[i]
+		if !filepath.IsAbs(t.Source) || !filepath.IsAbs(t.Dest) {
+			return fmt.Errorf("template %q: source and dest must be absolute paths", t.Source)
+		}
+		t.Dest = filepath.Clean(t.Dest)
+		if dests[t.Dest] {
+			return fmt.Errorf("two templates write %s", t.Dest)
+		}
+		dests[t.Dest] = true
+		if m, ok := t.FileMode(); t.Mode != "" && (!ok || m > 0o777) {
+			return fmt.Errorf("template %s: mode %q is not like \"0644\"", t.Source, t.Mode)
+		}
+		if len(t.Check) > 0 && !strings.Contains(strings.Join(t.Check, " "), CheckFile) {
+			return fmt.Errorf("template %s: check must contain %s", t.Source, CheckFile)
+		}
+		if t.MinInterval < 0 {
+			return fmt.Errorf("template %s: min_interval must not be negative", t.Source)
+		}
+		if t.MinInterval == 0 {
+			t.MinInterval = Duration(5 * time.Second)
+		}
+	}
+	return nil
 }
 
 // Identity configures how a certificate is matched to a node name.
@@ -132,6 +196,9 @@ func LoadAgent(path string) (*Agent, error) {
 		if err := c.TLS.Validate(); err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
+	}
+	if err := validateTemplates(c.Templates); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	for _, s := range c.Servers {
 		if strings.HasPrefix(s, "https://") && c.TLS == nil {

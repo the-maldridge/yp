@@ -1,0 +1,4 @@
+{"node":{"name":"me","dc":"dc1"},"env":{"HOME":"/root"},"web":[
+{"node":"n2","dc":"dc1","address":"10.0.0.2","service":{"name":"web","id":"web","port":8080,"tags":["prod","canary"],"labels":{"weight":"9"},"health":"passing","health_output":""}},
+{"node":"n1","dc":"dc1","address":"10.0.0.1","service":{"name":"web","id":"web","port":8081,"tags":[],"labels":{"weight":"<7>"},"health":"passing","health_output":""}},
+{"node":"n3","dc":"dc2","address":"10.0.0.3","service":{"name":"web","id":"web","port":8080,"tags":["prod"],"labels":{},"health":"warning","health_output":"x"}}]}

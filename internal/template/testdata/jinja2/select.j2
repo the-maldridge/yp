@@ -1,0 +1,1 @@
+{{ service("web") | selectattr("dc","equalto","dc1") | map(attribute="node") | unique | sort | join(" ") }}|{{ service("web")|rejectattr("node","equalto","n1")|list|length }}

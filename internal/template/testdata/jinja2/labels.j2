@@ -1,0 +1,1 @@
+{{ service("web")[0].service.labels.weight | default("5") }} {{ service("web")[1].service.labels["weight"] }} {{ env.get("X", "dflt") }} {{ service("web")[0].service.labels.get("nope","z") }}

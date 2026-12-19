@@ -1,0 +1,1 @@
+{% for a in service("web") | map(attribute="node") | batch(2) %}{{ a|join("+") }};{% endfor %}{{ service("web")|sum(attribute="service.port") }} {{ service("web")|sort(attribute="service.port",reverse=true)|map(attribute="node")|first }}

@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,14 +9,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"reflect"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
+	"svc/internal/command"
 	"svc/internal/config"
 	"svc/internal/model"
 )
@@ -188,38 +186,13 @@ func (c *Check) runHTTP(ctx context.Context) (model.Health, string) {
 	return model.Passing, ""
 }
 
-// head keeps the first maxOutput bytes written to it.
-type head struct{ bytes.Buffer }
-
-func (h *head) Write(p []byte) (int, error) {
-	if room := maxOutput - h.Len(); room > 0 {
-		h.Buffer.Write(p[:min(room, len(p))])
-	}
-	return len(p), nil
-}
-
 func (c *Check) runExec(ctx context.Context) (model.Health, string) {
-	cmd := exec.CommandContext(ctx, c.Command[0], c.Command[1:]...)
-	var out head
-	cmd.Stdout, cmd.Stderr = &out, &out
-	// A script's children must not outlive it when it is timed out.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	// Something left holding the output open must not hold up the check.
-	cmd.WaitDelay = time.Second
-	err := cmd.Run()
-	text := strings.TrimSpace(out.String())
-	if cmd.ProcessState == nil {
-		return model.Critical, err.Error()
-	}
-	switch cmd.ProcessState.ExitCode() {
+	code, text := command.Run(ctx, c.Command, maxOutput)
+	switch code {
 	case 0:
 		return model.Passing, ""
 	case 1:
 		return model.Warning, text
-	}
-	if text == "" {
-		text = cmd.ProcessState.String()
 	}
 	return model.Critical, text
 }

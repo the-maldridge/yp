@@ -1,0 +1,1 @@
+{% if service("web") and not (service("none")) %}y{% endif %} {{ service("web")|map(attribute="nosuch")|list|length }}

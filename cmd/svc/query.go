@@ -21,6 +21,7 @@ import (
 	"svc/internal/client"
 	"svc/internal/config"
 	"svc/internal/model"
+	"svc/internal/template"
 	"svc/internal/tlsid"
 )
 
@@ -42,7 +43,15 @@ watch keeps trying.
 flags:
 `
 
-// querySettings is the command line of svc query and svc watch.
+const renderHelp = `usage: svc render [flags] TEMPLATE
+
+render prints what the agent would write from a Jinja2 template, and changes no
+file.
+
+flags:
+`
+
+// querySettings is the command line of svc query, svc watch and svc render.
 type querySettings struct {
 	q       client.Query
 	json    bool
@@ -50,22 +59,29 @@ type querySettings struct {
 	config  string
 	servers string
 	ca      string
+	// source is the template for render.
+	source string
 }
 
 func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, error) {
 	var s querySettings
 	fs := flag.NewFlagSet("svc "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, queryHelp); fs.PrintDefaults() }
-	fs.BoolVar(&s.json, "json", false, "print JSON")
-	fs.StringVar(&s.q.Health, "health", "passing", "worst health to include: passing, warning, critical or any")
-	fs.StringVar(&s.q.DC, "dc", "", "only this datacenter")
-	fs.StringVar(&s.q.Node, "node", "", "only this node")
-	fs.StringVar(&s.q.Tag, "tag", "", "only instances with this tag")
+	help := queryHelp
+	if cmd == "render" {
+		help = renderHelp
+	} else {
+		fs.BoolVar(&s.json, "json", false, "print JSON")
+		fs.StringVar(&s.q.Health, "health", "passing", "worst health to include: passing, warning, critical or any")
+		fs.StringVar(&s.q.DC, "dc", "", "only this datacenter")
+		fs.StringVar(&s.q.Node, "node", "", "only this node")
+		fs.StringVar(&s.q.Tag, "tag", "", "only instances with this tag")
+	}
+	fs.Usage = func() { fmt.Fprint(stderr, help); fs.PrintDefaults() }
 	fs.StringVar(&s.config, "config", os.Getenv("SVC_CONFIG"), "agent config file to take the servers and CA from (default $SVC_CONFIG)")
 	fs.StringVar(&s.servers, "server", "", "comma-separated server URLs, instead of those in the config")
 	fs.StringVar(&s.ca, "ca", "", "PEM file of the CA that signs the servers, instead of the one in the config")
-	fs.DurationVar(&s.timeout, "timeout", 5*time.Second, "how long query gives each server to answer")
+	fs.DurationVar(&s.timeout, "timeout", 5*time.Second, "how long to give each server to answer (not for watch)")
 	// Allow flags after the service name too.
 	var names []string
 	for {
@@ -76,6 +92,13 @@ func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, er
 			break
 		}
 		names, args = append(names, fs.Arg(0)), fs.Args()[1:]
+	}
+	if cmd == "render" {
+		if len(names) != 1 || names[0] == "" {
+			return nil, errors.New("render needs one template file")
+		}
+		s.source = names[0]
+		return &s, nil
 	}
 	switch {
 	case len(names) > 1:
@@ -94,15 +117,17 @@ func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, er
 	return &s, nil
 }
 
-// client returns a client for the configured servers. Reads need no client
-// certificate, so it does not use the agent's, whose key most users cannot read.
-func (s *querySettings) client() (*client.Client, error) {
+// client returns a client for the configured servers, and the agent's config,
+// which is nil if none was given. Reads need no client certificate, so it does
+// not use the agent's, whose key most users cannot read.
+func (s *querySettings) client() (*client.Client, *config.Agent, error) {
 	var servers []string
+	var cfg *config.Agent
 	ca := s.ca
 	if s.config != "" {
-		cfg, err := config.LoadAgent(s.config)
-		if err != nil {
-			return nil, err
+		var err error
+		if cfg, err = config.LoadAgent(s.config); err != nil {
+			return nil, nil, err
 		}
 		servers = cfg.Servers
 		if ca == "" && cfg.TLS != nil {
@@ -113,7 +138,7 @@ func (s *querySettings) client() (*client.Client, error) {
 		servers = strings.Split(s.servers, ",")
 	}
 	if len(servers) == 0 {
-		return nil, errors.New("no servers: use -config, -server or $SVC_CONFIG")
+		return nil, nil, errors.New("no servers: use -config, -server or $SVC_CONFIG")
 	}
 	for i := range servers {
 		servers[i] = strings.TrimRight(strings.TrimSpace(servers[i]), "/")
@@ -122,11 +147,11 @@ func (s *querySettings) client() (*client.Client, error) {
 	if ca != "" {
 		pool, err := tlsid.LoadCA(ca)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		tc.RootCAs = pool
 	}
-	return client.New(&http.Client{Transport: client.NewTransport(tc)}, servers...), nil
+	return client.New(&http.Client{Transport: client.NewTransport(tc)}, servers...), cfg, nil
 }
 
 func runQuery(ctx context.Context, cmd string, args []string, stdout, stderr io.Writer) error {
@@ -136,8 +161,22 @@ func runQuery(ctx context.Context, cmd string, args []string, stdout, stderr io.
 	} else if err != nil {
 		return err
 	}
-	c, err := s.client()
+	c, cfg, err := s.client()
 	if err != nil {
+		return err
+	}
+	if cmd == "render" {
+		var n template.Node
+		if cfg != nil {
+			n = template.Node{Name: cfg.Node, DC: cfg.DC, Address: cfg.Address}
+		} else if n.Name, err = os.Hostname(); err != nil {
+			return err
+		}
+		text, err := template.Once(ctx, s.source, n, c, s.timeout)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(stdout, text)
 		return err
 	}
 	if cmd == "query" {

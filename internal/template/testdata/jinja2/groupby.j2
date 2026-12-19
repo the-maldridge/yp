@@ -1,0 +1,3 @@
+{% for dc, group in service("web") | groupby("dc") %}
+[{{ dc }}] {{ group | map(attribute="node") | join(",") }}
+{% endfor %}

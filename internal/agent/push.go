@@ -12,8 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	svcclient "svc/internal/client"
 	"svc/internal/config"
 	"svc/internal/model"
+	"svc/internal/template"
 )
 
 // Agent pushes this host's registrations to every server in its DC.
@@ -24,6 +26,8 @@ type Agent struct {
 	log    *slog.Logger
 	gen    atomic.Uint64
 	checks *checker
+	// templates is nil if there are none.
+	templates *template.Manager
 	// wake has one channel per server, in the order of cfg.Servers.
 	wake []chan struct{}
 }
@@ -45,6 +49,12 @@ func New(cfg *config.Agent, client *http.Client, log *slog.Logger) *Agent {
 		a.wake = append(a.wake, make(chan struct{}, 1))
 	}
 	a.checks = newChecker(cfg.Address, log, a.Poke)
+	if len(cfg.Templates) > 0 {
+		// The same connections, but without the timeout, which would end watches.
+		watch := svcclient.New(&http.Client{Transport: client.Transport}, cfg.Servers...)
+		a.templates = template.New(template.Node{Name: cfg.Node, DC: cfg.DC, Address: cfg.Address},
+			cfg.Templates, watch, time.Duration(cfg.Rescan), log)
+	}
 	// Seed from the clock so generations keep increasing across restarts.
 	a.gen.Store(uint64(time.Now().UnixNano()))
 	return a
@@ -81,8 +91,14 @@ func (a *Agent) Poke() {
 }
 
 // Run loads services, checks them and pushes until ctx is done, then
-// deregisters.
+// deregisters. It also keeps the files made from templates.
 func (a *Agent) Run(ctx context.Context) error {
+	if a.templates != nil {
+		// Apart from the rest, so that neither waits for the other.
+		var wg sync.WaitGroup
+		wg.Go(func() { a.templates.Run(ctx) })
+		defer wg.Wait()
+	}
 	// Servers may still hold this node from before a restart. Pushing services
 	// before they are loaded and checked would take them away from watchers
 	// for a moment, so wait, though not so long that the lease might run out.

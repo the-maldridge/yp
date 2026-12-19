@@ -1,0 +1,2 @@
+{% macro srv(s, w=1) %}{{ s.node }}={{ w }}{% endmacro %}
+{% for s in service("web") %}{{ srv(s, w=loop.index0) }} {% endfor %}

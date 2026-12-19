@@ -33,7 +33,7 @@ func main() {
 		err = runAgent(ctx, os.Args[2:])
 	case "server":
 		err = runServer(ctx, os.Args[2:])
-	case "query", "watch":
+	case "query", "watch", "render":
 		// For people and pipelines, so no log format and no timestamps.
 		if err := runQuery(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, "svc:", err)
@@ -52,7 +52,8 @@ func usage() {
 	fmt.Fprint(os.Stderr, `usage: svc agent|server -config FILE
        svc query [flags] [SERVICE]
        svc watch [flags] SERVICE
-Run svc query -h for the flags.
+       svc render [flags] TEMPLATE
+Run svc query -h or svc render -h for the flags.
 `)
 	os.Exit(2)
 }

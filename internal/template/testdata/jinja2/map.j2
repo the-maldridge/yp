@@ -1,0 +1,1 @@
+{{ service("web") | map(attribute="address") | join(",") }}|{{ service("web") | map(attribute="service.port") | list | tojson }}
