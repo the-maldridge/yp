@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"reflect"
 	"sync"
 	"time"
 
@@ -99,6 +98,8 @@ type cached struct {
 	// resultCache.nextRev.
 	rev uint64
 	res []model.Instance
+	// steps lead from earlier revisions to this one.
+	steps []step
 }
 
 // resultCache shares one computed result among all watchers of a query.
@@ -133,10 +134,14 @@ func (rc *resultCache) get(q Query, ver uint64, now time.Time, compute func() []
 	}
 	res := compute()
 	next := &cached{ver: ver, res: res}
-	if cur != nil && reflect.DeepEqual(cur.res, res) {
-		next.rev = cur.rev
+	if cur == nil {
+		next.rev = rc.nextRev(now)
+	} else if d := diff(cur.res, res); d.size() == 0 {
+		next.rev, next.steps = cur.rev, cur.steps
 	} else {
 		next.rev = rc.nextRev(now)
+		// Past half the result, a delta saves too little to keep.
+		next.steps = addStep(cur.steps, step{cur.rev, d}, len(res)/2)
 	}
 	if rc.m == nil || len(rc.m) >= maxCached {
 		rc.m = map[Query]*cached{}

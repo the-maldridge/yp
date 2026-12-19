@@ -25,6 +25,7 @@ type Server struct {
 	// readyAt is when the catalog is taken to be complete.
 	readyAt time.Time
 
+	answers     api.Answers
 	expirations atomic.Uint64
 	sweeps      atomic.Uint64
 	lastSweepNS atomic.Int64
@@ -87,7 +88,7 @@ func (s *Server) Authorizer() api.Authorizer {
 // Handler returns the full API (reads and agent writes) plus /metrics and /ready.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready}).Handler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready, Answers: &s.answers}).Handler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux
@@ -97,7 +98,7 @@ func (s *Server) Handler() http.Handler {
 // plain HTTP listener. It has no write endpoints.
 func (s *Server) PublicHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready}).ReadHandler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready, Answers: &s.answers}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux
@@ -145,4 +146,5 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE svc_catalog_dcs gauge\nsvc_catalog_dcs %d\n", st.DCs)
 	fmt.Fprintf(w, "# TYPE svc_lease_expirations_total counter\nsvc_lease_expirations_total %d\n", s.expirations.Load())
 	fmt.Fprintf(w, "# TYPE svc_sweeps_total counter\nsvc_sweeps_total %d\n", s.sweeps.Load())
+	s.answers.WriteMetrics(w)
 }

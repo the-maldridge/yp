@@ -14,12 +14,12 @@ func mustChange(t *testing.T, c *Catalog, q Query, after uint64, want int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	res, ver := c.Block(ctx, q, after)
-	if ver == after {
+	r := c.Block(ctx, q, after)
+	if r.Version == after {
 		t.Fatalf("version %d was used again for a different result", after)
 	}
-	if len(res) != want {
-		t.Fatalf("got %d instances, want %d", len(res), want)
+	if len(r.Instances) != want {
+		t.Fatalf("got %d instances, want %d", len(r.Instances), want)
 	}
 }
 
@@ -32,7 +32,7 @@ func TestVersionsSurviveACacheWipe(t *testing.T) {
 	c.now = func() time.Time { return now }
 	q := Query{Service: "web"}
 	c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
-	_, held := c.Block(context.Background(), q, 0)
+	held := c.Block(context.Background(), q, 0).Version
 
 	for i := range maxCached {
 		c.ServicesShared(Query{Service: fmt.Sprint("other", i)})
@@ -50,7 +50,7 @@ func TestVersionsDifferAcrossARestart(t *testing.T) {
 	for _, q := range []Query{{Service: "web"}, {}} {
 		c := New()
 		c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
-		_, held := c.Block(context.Background(), q, 0)
+		held := c.Block(context.Background(), q, 0).Version
 
 		time.Sleep(time.Millisecond)
 		c = New()
@@ -75,7 +75,7 @@ func TestVersionsFitInAFloat64(t *testing.T) {
 	c := New()
 	c.Upsert(node("a", "dc1", 1, svc("web", model.Passing)))
 	for _, q := range []Query{{Service: "web"}, {}} {
-		if _, v := c.Block(context.Background(), q, 0); v >= 1<<53 {
+		if v := c.Block(context.Background(), q, 0).Version; v >= 1<<53 {
 			t.Fatalf("version %d does not fit", v)
 		}
 	}

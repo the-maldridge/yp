@@ -2,6 +2,7 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"sort"
 )
@@ -139,19 +140,36 @@ type Instance struct {
 	Service Service `json:"service"`
 }
 
-// SortInstances orders instances deterministically (dc, name, node, id).
+// InstanceKey identifies an instance within the results of a service query.
+type InstanceKey struct {
+	DC   string `json:"dc"`
+	Node string `json:"node"`
+	ID   string `json:"id"`
+}
+
+// Compare orders keys by datacenter, node and id.
+func (k InstanceKey) Compare(o InstanceKey) int {
+	return cmp.Or(cmp.Compare(k.DC, o.DC), cmp.Compare(k.Node, o.Node), cmp.Compare(k.ID, o.ID))
+}
+
+// Key returns the instance's identity.
+func (in *Instance) Key() InstanceKey { return InstanceKey{in.DC, in.Node, in.Service.ID} }
+
+// CompareInstances orders instances by dc, service name, node and id.
+func CompareInstances(a, b *Instance) int {
+	if c := cmp.Compare(a.DC, b.DC); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.Service.Name, b.Service.Name); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.Node, b.Node); c != 0 {
+		return c
+	}
+	return cmp.Compare(a.Service.ID, b.Service.ID)
+}
+
+// SortInstances puts instances in the order of CompareInstances.
 func SortInstances(in []Instance) {
-	sort.Slice(in, func(i, j int) bool {
-		a, b := in[i], in[j]
-		if a.DC != b.DC {
-			return a.DC < b.DC
-		}
-		if a.Service.Name != b.Service.Name {
-			return a.Service.Name < b.Service.Name
-		}
-		if a.Node != b.Node {
-			return a.Node < b.Node
-		}
-		return a.Service.ID < b.Service.ID
-	})
+	sort.Slice(in, func(i, j int) bool { return CompareInstances(&in[i], &in[j]) < 0 })
 }

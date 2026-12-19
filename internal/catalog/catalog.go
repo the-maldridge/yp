@@ -253,8 +253,9 @@ type lookupResult struct {
 	res []model.Instance
 	idx uint64
 	// rev identifies the result for cached queries; 0 means uncached.
-	rev  uint64
-	wake <-chan struct{}
+	rev   uint64
+	steps []step
+	wake  <-chan struct{}
 }
 
 func (c *Catalog) lookup(q Query) lookupResult {
@@ -268,7 +269,7 @@ func (c *Catalog) lookup(q Query) lookupResult {
 	cr := c.cache.get(q, ver, c.now(), func() []model.Instance {
 		return c.scan(q, c.svcs.nodes[q.Service])
 	})
-	return lookupResult{res: cr.res, idx: c.index, rev: cr.rev, wake: ch}
+	return lookupResult{res: cr.res, idx: c.index, rev: cr.rev, steps: cr.steps, wake: ch}
 }
 
 // scan collects matching instances, from the given nodes or from everything.
@@ -368,8 +369,8 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 	}
 }
 
-// Block implements a blocking query. It returns the current result of q and
-// its version as soon as the version differs from after, or when ctx is done
+// Block implements a blocking query. It returns the current result of q as
+// soon as its version differs from after, or when ctx is done
 // (returning the current result unchanged). A caller with no prior version
 // passes after=0 and returns immediately, since no version is 0.
 //
@@ -378,20 +379,20 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 // otherwise. A version is not used again for a different result, even after a
 // restart (unless the clock was set back). Versions are per server, so callers
 // must compare for inequality and never for order.
-func (c *Catalog) Block(ctx context.Context, q Query, after uint64) ([]model.Instance, uint64) {
+func (c *Catalog) Block(ctx context.Context, q Query, after uint64) Result {
 	for {
 		r := c.lookup(q)
-		v := r.rev
-		if v == 0 {
-			v = r.idx
+		out := Result{Instances: r.res, Version: r.rev, steps: r.steps}
+		if r.rev == 0 {
+			out.Version = r.idx
 		}
-		if v != after {
-			return r.res, v
+		if out.Version != after {
+			return out
 		}
 		select {
 		case <-r.wake:
 		case <-ctx.Done():
-			return r.res, v
+			return out
 		}
 	}
 }

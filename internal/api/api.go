@@ -34,6 +34,8 @@ type API struct {
 	// server and keep the result they have; writes are still accepted. Nil
 	// means always ready.
 	Ready func() bool
+	// Answers, if set, counts the answers to service queries.
+	Answers *Answers
 
 	enc encodedCache
 }
@@ -149,6 +151,19 @@ type servicesResponse struct {
 	Instances []model.Instance `json:"instances"`
 }
 
+// deltaResponse answers a query with ?delta=1 when the server knows how the
+// result differs from the one the caller holds. It is marked by the header
+// X-Svc-Since, and has neither list when nothing changed.
+type deltaResponse struct {
+	Index uint64 `json:"index"`
+	// Since is the ?index= the caller gave, which this is the difference from.
+	Since uint64 `json:"since"`
+	// Removed names instances no longer in the result. Ignore unknown ones.
+	Removed []model.InstanceKey `json:"removed,omitempty"`
+	// Changed holds new and altered instances, whole.
+	Changed []model.Instance `json:"changed,omitempty"`
+}
+
 func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	index, wait, have, err := waitParams(r)
 	if err != nil {
@@ -156,6 +171,13 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := r.URL.Query()
+	delta := false
+	if s := v.Get("delta"); s != "" {
+		if delta, err = strconv.ParseBool(s); err != nil {
+			httpError(w, http.StatusBadRequest, "bad delta")
+			return
+		}
+	}
 	q := catalog.Query{DC: v.Get("dc"), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
 	switch h := v.Get("health"); h {
 	case "", "passing":
@@ -178,17 +200,28 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 		index = 0
 	}
 	// With no index given this returns at once: no version is 0.
-	inst, ver := a.Catalog.Block(ctx, q, index)
-	e := a.enc.get(q, ver, inst)
-	w.Header().Set("X-Svc-Index", strconv.FormatUint(ver, 10))
-	w.Header().Set("X-Svc-Count", strconv.Itoa(len(inst)))
+	res := a.Catalog.Block(ctx, q, index)
+	kind, e := answerFull, (*encoded)(nil)
+	if have && delta && res.Knows(index) {
+		kind = answerDelta
+		if index == res.Version {
+			kind = answerUnchanged
+		}
+		e = a.enc.delta(q, &res, index)
+		w.Header().Set("X-Svc-Since", strconv.FormatUint(index, 10))
+	} else {
+		e = a.enc.full(q, &res)
+	}
+	w.Header().Set("X-Svc-Index", strconv.FormatUint(res.Version, 10))
+	w.Header().Set("X-Svc-Count", strconv.Itoa(len(res.Instances)))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Add("Vary", "Accept-Encoding")
 	body := e.plain
-	if acceptsGzip(r) {
+	if e.gz != nil && acceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		body = e.gz
 	}
+	a.Answers.count(kind, len(body))
 	w.Write(body)
 }
 

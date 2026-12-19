@@ -149,10 +149,9 @@ func TestServicesGzipAndSharedEncoding(t *testing.T) {
 
 	// Two reads of an unchanged result share one encoding.
 	q := catalog.Query{Service: "web"}
-	r1, v1 := a.Catalog.ServicesShared(q)
-	e1 := a.enc.get(q, v1, r1)
-	r2, v2 := a.Catalog.ServicesShared(q)
-	if e2 := a.enc.get(q, v2, r2); e1 != e2 {
+	r1 := a.Catalog.Block(t.Context(), q, 0)
+	r2 := a.Catalog.Block(t.Context(), q, 0)
+	if a.enc.full(q, &r1) != a.enc.full(q, &r2) {
 		t.Fatal("encoding was rebuilt for an unchanged result")
 	}
 }
