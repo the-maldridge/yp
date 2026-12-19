@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -85,5 +86,15 @@ func TestPeerRules(t *testing.T) {
 		if err == nil && c.PeerTTL == 0 {
 			t.Errorf("%s: no default ttl", body)
 		}
+	}
+}
+
+func TestAgentServerListedTwice(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	if err := os.WriteFile(path, []byte("dc: dc1\nservices_dir: /s\nservers: [\"http://a\", \"http://b\", \"http://a\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadAgent(path); err == nil || !strings.Contains(err.Error(), "listed twice") {
+		t.Fatalf("got %v", err)
 	}
 }

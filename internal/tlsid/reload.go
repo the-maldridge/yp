@@ -129,6 +129,12 @@ func (r *Reloader) Watch(ctx context.Context, interval time.Duration, reload <-c
 	}
 }
 
+// Expiry returns until when the certificate in use is valid.
+func (r *Reloader) Expiry() time.Time {
+	c, _ := r.current()
+	return c.Leaf.NotAfter
+}
+
 func (r *Reloader) current() (*tls.Certificate, *x509.CertPool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

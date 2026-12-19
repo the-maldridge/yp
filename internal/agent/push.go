@@ -30,6 +30,8 @@ type Agent struct {
 	templates *template.Manager
 	// wake has one channel per server, in the order of cfg.Servers.
 	wake []chan struct{}
+	// pushed has how that goes for each server, in the same order.
+	pushed []*pushed
 }
 
 // New returns an agent. client is used for all server requests; it carries
@@ -47,6 +49,7 @@ func New(cfg *config.Agent, client *http.Client, log *slog.Logger) *Agent {
 	}
 	for range cfg.Servers {
 		a.wake = append(a.wake, make(chan struct{}, 1))
+		a.pushed = append(a.pushed, &pushed{last: time.Now()})
 	}
 	a.checks = newChecker(cfg.Address, log, a.Poke)
 	if len(cfg.Templates) > 0 {
@@ -120,7 +123,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	})
 	a.Poke()
 	for i, server := range a.cfg.Servers {
-		wg.Go(func() { a.pushLoop(ctx, server, a.wake[i]) })
+		wg.Go(func() { a.pushLoop(ctx, server, a.wake[i], a.pushed[i]) })
 	}
 	wg.Wait()
 	a.checks.wg.Wait()
@@ -130,7 +133,7 @@ func (a *Agent) Run(ctx context.Context) error {
 
 // pushLoop keeps one server up to date until ctx is done. Each server has its
 // own, so one that hangs does not delay a change on its way to the others.
-func (a *Agent) pushLoop(ctx context.Context, server string, wake <-chan struct{}) {
+func (a *Agent) pushLoop(ctx context.Context, server string, wake <-chan struct{}, p *pushed) {
 	renew := time.NewTicker(time.Duration(a.cfg.Lease) / 3)
 	defer renew.Stop()
 	for {
@@ -145,7 +148,7 @@ func (a *Agent) pushLoop(ctx context.Context, server string, wake <-chan struct{
 			}
 		case <-renew.C:
 		}
-		a.push(ctx, server)
+		a.push(ctx, server, p)
 	}
 }
 
@@ -156,13 +159,18 @@ func sleep(ctx context.Context, d time.Duration) {
 	}
 }
 
-func (a *Agent) push(ctx context.Context, server string) {
+func (a *Agent) push(ctx context.Context, server string, p *pushed) {
 	body, err := json.Marshal(a.Snapshot())
 	if err != nil {
 		a.log.Error("marshal node", "err", err)
 		return
 	}
-	if err := a.do(ctx, http.MethodPut, server+"/v1/agent/node", body); err != nil && ctx.Err() == nil {
+	err = a.do(ctx, http.MethodPut, server+"/v1/agent/node", body)
+	if ctx.Err() != nil {
+		return
+	}
+	p.record(err)
+	if err != nil {
 		a.log.Warn("push failed", "server", server, "err", err)
 	}
 }

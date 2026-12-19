@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"svc/internal/agent"
 	"svc/internal/config"
@@ -56,14 +59,63 @@ func TestDocumentation(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
-	names := regexp.MustCompile(`(?m)^# TYPE (\S+)`).FindAllSubmatch(rec.Body.Bytes(), -1)
+	typed := regexp.MustCompile(`(?m)^# TYPE (\S+)`)
+	names := typed.FindAllSubmatch(rec.Body.Bytes(), -1)
 	if len(names) < 10 {
 		t.Fatalf("%s", rec.Body)
 	}
+	ag := agent.New(&config.Agent{Servers: []string{"http://127.0.0.1:1"}, Templates: []config.Template{{Source: "/a", Dest: "/b"}}}, nil, nil)
+	arec := httptest.NewRecorder()
+	ag.MetricsHandler(time.Now).ServeHTTP(arec, httptest.NewRequest("GET", "/metrics", nil))
+	agents := typed.FindAllSubmatch(arec.Body.Bytes(), -1)
+	if len(agents) < 10 {
+		t.Fatalf("%s", arec.Body)
+	}
+	names = append(names, agents...)
 	for _, m := range names {
 		if !bytes.Contains(b, m[1]) {
 			t.Errorf("the metric %s is not in the reference", m[1])
 		}
+	}
+
+	// The alerts use only metrics that exist, and labels that those have.
+	exported := rec.Body.String() + arec.Body.String()
+	raw, err := os.ReadFile("../../packaging/prometheus/alerts.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alerts struct {
+		Groups []struct {
+			Rules []struct {
+				Alert, Expr string
+				Annotations map[string]string
+			}
+		}
+	}
+	if err := yaml.Unmarshal(raw, &alerts); err != nil {
+		t.Fatal(err)
+	}
+	rules := 0
+	for _, g := range alerts.Groups {
+		for _, r := range g.Rules {
+			rules++
+			used := regexp.MustCompile(`\b(svc|process)_\w+`).FindAllString(r.Expr, -1)
+			series := ""
+			for _, m := range used {
+				if !strings.Contains(exported, "# TYPE "+m+" ") {
+					t.Errorf("%s uses %s, which does not exist", r.Alert, m)
+				}
+				series += strings.Join(regexp.MustCompile(`(?m)^`+m+`\{.*`).FindAllString(exported, -1), "\n")
+			}
+			for _, l := range regexp.MustCompile(`\$labels\.(\w+)`).FindAllStringSubmatch(r.Annotations["summary"], -1) {
+				if l[1] != "instance" && !strings.Contains(series, l[1]+`="`) {
+					t.Errorf("%s names the label %s, which its metrics lack", r.Alert, l[1])
+				}
+			}
+		}
+	}
+	if rules < 10 {
+		t.Errorf("only %d alerts", rules)
 	}
 
 	for _, dir := range []string{"../../", "../../docs/", "../../packaging/", "../../docs/results/"} {

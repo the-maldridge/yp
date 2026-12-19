@@ -261,3 +261,25 @@ func TestCrashingTemplateIsSetAside(t *testing.T) {
 	b.file("in.j2", "mended")
 	b.becomes("mended")
 }
+
+func TestStatus(t *testing.T) {
+	defer func(d time.Duration) { firstRetry = d }(firstRetry)
+	firstRetry = 50 * time.Millisecond
+	b := newBench(t, hosts)
+	b.tmpl.Reload = []string{"test", "-e", b.path("up")}
+	b.start()
+	is := func(what string, ok func(Status) bool) {
+		t.Helper()
+		b.eventually(what, func() bool { return ok(b.m.Status()[0]) })
+	}
+	b.put("a", "web")
+	is("a failing reload leaves the file right", func(s Status) bool {
+		return s.Dest == b.tmpl.Dest && s.OK && s.ReloadPending && s.Writes > 0 && s.Failures > 0
+	})
+	b.file("up", "")
+	is("reloaded", func(s Status) bool { return s.OK && !s.ReloadPending })
+	b.file("in.j2", "{{ nosuch }}")
+	is("a failing template", func(s Status) bool { return !s.OK && !s.ReloadPending })
+	b.file("in.j2", hosts)
+	is("mended", func(s Status) bool { return s.OK })
+}

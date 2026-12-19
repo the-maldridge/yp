@@ -1,0 +1,89 @@
+# Alert rules to start from. They expect scrape jobs named svc-server and
+# svc-agent. The thresholds are guesses to adjust to your fleet.
+groups:
+- name: svc
+  rules:
+  - alert: SvcServerDown
+    expr: up{job="svc-server"} == 0 or svc_ready == 0
+    for: 5m
+    labels: {severity: critical}
+    annotations:
+      summary: "svc server {{ $labels.instance }} has not answered reads for 5 minutes"
+
+  - alert: SvcServersDisagree
+    # Those of one datacenter; another's are expected to lag while a link is down.
+    expr: (max by (dc) (svc_dc_nodes) - min by (dc) (svc_dc_nodes)) > 0.02 * max by (dc) (svc_dc_nodes) unless on (dc) (svc_peer_up == 0)
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "svc servers differ by {{ $value }} nodes about {{ $labels.dc }}"
+
+  - alert: SvcNodesLost
+    expr: svc_dc_nodes < 0.8 * max_over_time(svc_dc_nodes[1h])
+    for: 2m
+    labels: {severity: critical}
+    annotations:
+      summary: "{{ $labels.instance }} has lost over a fifth of the nodes in {{ $labels.dc }} within an hour"
+
+  - alert: SvcPeerUnreachable
+    expr: svc_peer_up == 0
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "{{ $labels.instance }} cannot reach {{ $labels.dc }}, whose services may be out of date"
+
+  - alert: SvcPeerDead
+    expr: svc_peer_dead == 1
+    labels: {severity: critical}
+    annotations:
+      summary: "{{ $labels.instance }} has dropped every node of {{ $labels.dc }}"
+
+  - alert: SvcOpenFilesNearLimit
+    expr: process_open_fds{job=~"svc-.*"} > 0.8 * process_max_fds{job=~"svc-.*"}
+    for: 5m
+    labels: {severity: critical}
+    annotations:
+      summary: "{{ $labels.instance }} is near its limit of open files, and will soon refuse agents"
+
+  - alert: SvcCertificateExpiring
+    # Lower this if your certificates live for days and not months.
+    expr: svc_certificate_valid_seconds < 7 * 86400
+    for: 1h
+    labels: {severity: warning}
+    annotations:
+      summary: "The svc certificate on {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
+
+  - alert: SvcAgentDown
+    expr: up{job="svc-agent"} == 0
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "The svc agent on {{ $labels.instance }} cannot be scraped; if it is down, its host is not in the catalog"
+
+  - alert: SvcAgentCannotReachServer
+    expr: svc_agent_server_up == 0
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "The agent on {{ $labels.instance }} cannot register with {{ $labels.server }}"
+
+  - alert: SvcServiceFileError
+    expr: svc_agent_service_file_errors > 0
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "{{ $labels.instance }} has a service file with a mistake; the agent's log says which"
+
+  - alert: SvcTemplateFailing
+    expr: svc_agent_template_ok == 0
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "{{ $labels.dest }} on {{ $labels.instance }} is out of date, as its template fails"
+
+  - alert: SvcReloadFailing
+    expr: svc_agent_template_reload_pending == 1
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: "{{ $labels.dest }} on {{ $labels.instance }} has changed, but the reload command fails"

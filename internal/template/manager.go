@@ -54,6 +54,50 @@ type task struct {
 	log  *slog.Logger
 	wake chan struct{}
 	said string // the last error logged
+
+	mu     sync.Mutex
+	status Status
+}
+
+// Status is how one template is doing.
+type Status struct {
+	Dest string
+	// OK means that the file is as the template now gives it. It is false
+	// until the servers have answered.
+	OK bool
+	// ReloadPending means that the file has changed and the reload command
+	// has not worked since.
+	ReloadPending bool
+	Writes        uint64
+	// Failures counts failed renders, checks and reloads.
+	Failures uint64
+}
+
+// Status returns that of each template.
+func (m *Manager) Status() []Status {
+	out := make([]Status, len(m.tasks))
+	for i, t := range m.tasks {
+		t.mu.Lock()
+		out[i] = t.status
+		t.mu.Unlock()
+		out[i].Dest = t.Dest
+	}
+	return out
+}
+
+func (t *task) note(wrote bool, updated, reloaded error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.status.OK = updated == nil
+	t.status.ReloadPending = t.reloadDue()
+	if wrote {
+		t.status.Writes++
+	}
+	for _, err := range []error{updated, reloaded} {
+		if err != nil && !errors.Is(err, errWaiting) {
+			t.status.Failures++
+		}
+	}
 }
 
 // New returns a manager. cl must have no overall timeout, as for a watch.
@@ -98,15 +142,19 @@ func (m *Manager) keep(ctx context.Context, t *task) {
 			retry, pause = nil, firstRetry
 		}
 		// Reload even if the template has since failed: the file is good.
+		var rerr error
 		if retry == nil && t.reloadDue() {
-			if rerr := t.reload(ctx); rerr != nil {
-				err = errors.Join(err, rerr)
+			if rerr = t.reload(ctx); rerr != nil {
 				retry = time.After(pause)
 				pause = min(pause*2, maxRetry)
 			} else {
 				t.log.Info("reloaded")
 				pause = firstRetry
 			}
+		}
+		t.note(changed, err, rerr)
+		if rerr != nil {
+			err = errors.Join(err, rerr)
 		}
 		t.complain(err)
 

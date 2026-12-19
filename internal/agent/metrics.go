@@ -1,0 +1,72 @@
+package agent
+
+import (
+	"net/http"
+	"sync"
+	"time"
+
+	"svc/internal/metrics"
+)
+
+// pushed is how pushing to one server goes.
+type pushed struct {
+	mu       sync.Mutex
+	up       bool      // the last push worked
+	last     time.Time // when one last did, or when the agent started
+	failures uint64
+}
+
+func (p *pushed) record(err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.up = err == nil; p.up {
+		p.last = time.Now()
+	} else {
+		p.failures++
+	}
+}
+
+// MetricsHandler serves GET /metrics. expiry says until when the agent's
+// certificate is valid, and is nil if it has none.
+func (a *Agent) MetricsHandler(expiry func() time.Time) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		var up, age, failures []metrics.Sample
+		for i, s := range a.cfg.Servers {
+			p := a.pushed[i]
+			p.mu.Lock()
+			up = append(up, metrics.Labeled(metrics.Bool(p.up), "server", s))
+			age = append(age, metrics.Labeled(time.Since(p.last).Seconds(), "server", s))
+			failures = append(failures, metrics.Labeled(float64(p.failures), "server", s))
+			p.mu.Unlock()
+		}
+		metrics.Gauge(w, "svc_agent_server_up", up...)
+		metrics.Gauge(w, "svc_agent_server_age_seconds", age...)
+		metrics.Counter(w, "svc_agent_push_failures_total", failures...)
+
+		var health []metrics.Sample
+		for _, d := range a.loader.Definitions() {
+			h, _ := a.checks.health(&d)
+			health = append(health, metrics.Labeled(float64(h), "service", d.Service.Name, "id", d.Service.ID))
+		}
+		metrics.Gauge(w, "svc_agent_service_health", health...)
+		metrics.Gauge(w, "svc_agent_service_file_errors", metrics.Sample{Value: float64(len(a.loader.Errors()))})
+
+		var ok, pending, writes, failed []metrics.Sample
+		if a.templates != nil {
+			for _, t := range a.templates.Status() {
+				ok = append(ok, metrics.Labeled(metrics.Bool(t.OK), "dest", t.Dest))
+				pending = append(pending, metrics.Labeled(metrics.Bool(t.ReloadPending), "dest", t.Dest))
+				writes = append(writes, metrics.Labeled(float64(t.Writes), "dest", t.Dest))
+				failed = append(failed, metrics.Labeled(float64(t.Failures), "dest", t.Dest))
+			}
+		}
+		metrics.Gauge(w, "svc_agent_template_ok", ok...)
+		metrics.Gauge(w, "svc_agent_template_reload_pending", pending...)
+		metrics.Counter(w, "svc_agent_template_writes_total", writes...)
+		metrics.Counter(w, "svc_agent_template_failures_total", failed...)
+		metrics.Process(w, expiry)
+	})
+	return mux
+}

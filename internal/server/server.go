@@ -19,6 +19,7 @@ import (
 	"svc/internal/api"
 	"svc/internal/catalog"
 	"svc/internal/config"
+	"svc/internal/metrics"
 	"svc/internal/replica"
 	"svc/internal/tlsid"
 	"svc/internal/ui"
@@ -27,8 +28,11 @@ import (
 // Server is one server process for a datacenter.
 type Server struct {
 	Catalog *catalog.Catalog
-	cfg     *config.Server
-	log     *slog.Logger
+	// Expiry, if set, says until when the server's certificate is valid. Set
+	// it before serving.
+	Expiry func() time.Time
+	cfg    *config.Server
+	log    *slog.Logger
 	// readyAt is when the catalog is taken to be complete.
 	readyAt time.Time
 	// stopping is closed by Stop.
@@ -229,6 +233,11 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE svc_catalog_nodes gauge\nsvc_catalog_nodes %d\n", st.Nodes)
 	fmt.Fprintf(w, "# TYPE svc_catalog_services gauge\nsvc_catalog_services %d\n", st.Services)
 	fmt.Fprintf(w, "# TYPE svc_catalog_dcs gauge\nsvc_catalog_dcs %d\n", len(st.DCs))
+	// A datacenter that has lost every node is still there, with none.
+	st.DCs[s.cfg.DC] += 0
+	for _, p := range s.cfg.Peers {
+		st.DCs[p.DC] += 0
+	}
 	fmt.Fprintf(w, "# TYPE svc_dc_nodes gauge\n")
 	for _, dc := range slices.Sorted(maps.Keys(st.DCs)) {
 		fmt.Fprintf(w, "svc_dc_nodes{dc=%q} %d\n", dc, st.DCs[dc])
@@ -238,8 +247,8 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 			name  string
 			value func(api.PeerStatus) float64
 		}{
-			{"svc_peer_up", func(p api.PeerStatus) float64 { return gauge(p.Up) }},
-			{"svc_peer_dead", func(p api.PeerStatus) float64 { return gauge(p.Dead) }},
+			{"svc_peer_up", func(p api.PeerStatus) float64 { return metrics.Bool(p.Up) }},
+			{"svc_peer_dead", func(p api.PeerStatus) float64 { return metrics.Bool(p.Dead) }},
 			{"svc_peer_age_seconds", func(p api.PeerStatus) float64 { return p.AgeSeconds }},
 		} {
 			fmt.Fprintf(w, "# TYPE %s gauge\n", m.name)
@@ -251,11 +260,5 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE svc_lease_expirations_total counter\nsvc_lease_expirations_total %d\n", s.expirations.Load())
 	fmt.Fprintf(w, "# TYPE svc_sweeps_total counter\nsvc_sweeps_total %d\n", s.sweeps.Load())
 	s.answers.WriteMetrics(w)
-}
-
-func gauge(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
+	metrics.Process(w, s.Expiry)
 }

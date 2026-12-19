@@ -28,6 +28,7 @@ archives:
       group: root
       mtime: "{{ .CommitDate }}"
     files:
+      - {src: packaging/prometheus, dst: prometheus, info: *info}
       - {src: LICENSE, dst: LICENSE, info: *info}
       - {src: packaging/THIRD_PARTY_LICENSES, dst: THIRD_PARTY_LICENSES, info: *info}
       - {src: packaging/README.md, dst: README.md, info: *info}

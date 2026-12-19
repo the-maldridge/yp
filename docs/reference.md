@@ -35,6 +35,7 @@ service files and templates are read again by themselves.
 | `lease` | `30s` | How long servers keep the node without hearing from it. The agent renews at a third of this. |
 | `rescan` | `1m` | How often services and templates are read again, in case a change was missed. |
 | `tls` | none | `cert`, `key` and `ca`. The `ca` signs the servers. Needed for `https` servers. |
+| `metrics_listen` | none | Address to serve `/metrics` on, over plain HTTP. |
 | `templates` | none | Files to write; see below. |
 
 Each of `templates`:
@@ -142,14 +143,37 @@ equality. Adding `delta=1` to `services` allows an answer with just the changes;
 
 ## Metrics
 
-Servers only; the agent has none yet.
+`packaging/prometheus/alerts.yaml` has alerts to start from.
+
+Servers and agents:
+
+| | |
+|---|---|
+| `svc_certificate_valid_seconds` | Time until the certificate in use expires. Negative once it has. |
+| `process_open_fds`, `process_max_fds` | Open files and their limit. A server needs one for each agent. |
+
+Agents, if `metrics_listen` is set:
+
+| | |
+|---|---|
+| `svc_agent_server_up{server}` | 1 if the last push to this server worked. |
+| `svc_agent_server_age_seconds{server}` | Time since one did. At the lease, the server drops the node. |
+| `svc_agent_push_failures_total{server}` | Pushes that failed. |
+| `svc_agent_service_health{service,id}` | 0 for passing, 1 for warning, 2 for critical. |
+| `svc_agent_service_file_errors` | Service files that cannot be used as they are. |
+| `svc_agent_template_ok{dest}` | 1 if the file is as its template now gives it. |
+| `svc_agent_template_reload_pending{dest}` | 1 if the file changed and the reload has not worked since. |
+| `svc_agent_template_writes_total{dest}` | Times the file was changed. |
+| `svc_agent_template_failures_total{dest}` | Failed renders, checks and reloads. |
+
+Servers:
 
 | | |
 |---|---|
 | `svc_ready` | 1 if reads are answered. |
 | `svc_catalog_nodes`, `svc_catalog_services`, `svc_catalog_dcs` | What the catalog holds, with copies of other datacenters. |
 | `svc_catalog_index` | Goes up with each change. |
-| `svc_dc_nodes{dc}` | Nodes of each datacenter. |
+| `svc_dc_nodes{dc}` | Nodes of each datacenter: 0 if it has none. |
 | `svc_peer_up{dc}` | 1 if a server there answers. |
 | `svc_peer_age_seconds{dc}` | Time since one did. Over about a minute is a fault. |
 | `svc_peer_dead{dc}` | 1 if its nodes were dropped after `peer_ttl`. |

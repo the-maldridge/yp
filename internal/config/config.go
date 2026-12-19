@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -53,6 +54,9 @@ type Agent struct {
 	// TLS is the agent's client certificate and the CA that signs servers.
 	// Required when servers use https.
 	TLS *tlsid.Files `yaml:"tls"`
+	// MetricsListen, if set, is the address to serve /metrics on, over plain
+	// HTTP.
+	MetricsListen string `yaml:"metrics_listen"`
 	// Templates are the files to write from templates.
 	Templates []Template `yaml:"templates"`
 }
@@ -254,7 +258,10 @@ func LoadAgent(path string) (*Agent, error) {
 	if err := validateTemplates(c.Templates); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	for _, s := range c.Servers {
+	for i, s := range c.Servers {
+		if slices.Contains(c.Servers[:i], s) {
+			return nil, fmt.Errorf("%s: server %s is listed twice", path, s)
+		}
 		if strings.HasPrefix(s, "https://") && c.TLS == nil {
 			return nil, fmt.Errorf("%s: server %s is https but no tls is configured", path, s)
 		}

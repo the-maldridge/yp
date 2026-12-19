@@ -36,6 +36,12 @@ Check a server with `curl --cacert ca.crt https://HOST:8500/ready`. It answers 5
 for the first 30s, until every agent has had time to register. Its web pages are at
 `/ui/`.
 
+## Monitoring
+
+Servers have `/metrics` on both their ports, and agents on `metrics_listen`.
+`prometheus/alerts.yaml` has alert rules to start from. They expect the scrape jobs to
+be called `svc-server` and `svc-agent`.
+
 ## Certificates
 
 Both sides need a certificate, and issuing and renewing them is up to you. Files are

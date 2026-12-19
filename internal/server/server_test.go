@@ -63,3 +63,14 @@ func TestWebPages(t *testing.T) {
 		t.Errorf("stopping: %d", c)
 	}
 }
+
+func TestMetricsCountDatacentersWithoutNodes(t *testing.T) {
+	s := New(&config.Server{DC: "dc1", Peers: []config.Peer{{DC: "dc2"}}}, nil)
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	for _, want := range []string{`svc_dc_nodes{dc="dc1"} 0`, `svc_dc_nodes{dc="dc2"} 0`, "svc_catalog_dcs 0"} {
+		if !strings.Contains(rec.Body.String(), "\n"+want+"\n") {
+			t.Errorf("no %s in\n%s", want, rec.Body)
+		}
+	}
+}

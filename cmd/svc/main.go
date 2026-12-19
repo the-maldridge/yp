@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -112,18 +113,31 @@ func runAgent(ctx context.Context, args []string) error {
 		return err
 	}
 	var httpc *http.Client
+	var expiry func() time.Time
 	if cfg.TLS != nil {
 		rl, err := tlsid.NewReloader(*cfg.TLS, slog.Default())
 		if err != nil {
 			return err
 		}
 		go rl.Watch(ctx, tlsPoll, reloadSignal())
+		expiry = rl.Expiry
 		httpc = &http.Client{
 			Timeout:   10 * time.Second,
 			Transport: client.NewTransport(rl.ClientConfig()),
 		}
 	}
-	return agent.New(cfg, httpc, slog.Default()).Run(ctx)
+	a := agent.New(cfg, httpc, slog.Default())
+	if cfg.MetricsListen != "" {
+		ln, err := net.Listen("tcp", cfg.MetricsListen)
+		if err != nil {
+			return err
+		}
+		srv := server.DefaultLimits.HTTPServer("", a.MetricsHandler(expiry))
+		go srv.Serve(ln)
+		defer srv.Close()
+		slog.Info("serving metrics", "addr", ln.Addr().String())
+	}
+	return a.Run(ctx)
 }
 
 func runServer(ctx context.Context, args []string) error {
@@ -143,6 +157,7 @@ func runServer(ctx context.Context, args []string) error {
 		go rl.Watch(ctx, tlsPoll, reloadSignal())
 		srv.TLSConfig = rl.ServerConfig()
 		peerTLS = rl.ClientConfig()
+		s.Expiry = rl.Expiry
 	}
 	if err := s.FollowPeers(peerTLS); err != nil {
 		return err

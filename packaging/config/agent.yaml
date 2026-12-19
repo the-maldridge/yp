@@ -18,6 +18,9 @@ tls:
   key: /etc/svc/tls/agent.key
   ca: /etc/svc/tls/ca.crt      # signs the servers' certificates
 
+# /metrics for Prometheus, over plain HTTP. See prometheus/alerts.yaml.
+metrics_listen: ":8502"
+
 # Config files to keep up to date; see docs/templates.md.
 #templates:
 #- source: /etc/svc/templates/haproxy.cfg.j2
