@@ -1,7 +1,9 @@
 package agent
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,5 +89,35 @@ func TestRunDetectsNewFile(t *testing.T) {
 	}
 	if len(l.Definitions()) != 1 {
 		t.Fatalf("defs: %+v", l.Definitions())
+	}
+}
+
+func TestMistakesInServiceFilesAreLoggedOnce(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "web.yaml")
+	var log bytes.Buffer
+	l := NewLoader(dir, slog.New(slog.NewTextHandler(&log, nil)))
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.Scan(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("name: web\n")
+	write("name: web\nprot: 1\n")
+	write("name: web\nprot: 1\n")
+	if n := strings.Count(log.String(), "web.yaml"); n != 1 || !strings.Contains(log.String(), "prot") {
+		t.Fatalf("logged %d times: %s", n, &log)
+	}
+	if len(l.Definitions()) != 1 {
+		t.Fatal("the last good content is gone")
+	}
+	write("name: web\nport: 1\n")
+	write("name: web\nprot: 1\n") // the same mistake again is news
+	if n := strings.Count(log.String(), "web.yaml"); n != 2 {
+		t.Fatalf("logged %d times: %s", n, &log)
 	}
 }

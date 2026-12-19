@@ -136,6 +136,10 @@ func (l *Loader) Scan() (bool, error) {
 		defs, err := l.loadFile(path)
 		if err != nil {
 			errs[path] = err
+			// Once, and not at each rescan.
+			if was := l.errs[path]; was == nil || was.Error() != err.Error() {
+				l.log.Error("service file has a mistake; its last good content, if any, stays in use", "err", err)
+			}
 			if old, ok := l.byFile[path]; ok {
 				next[path] = old // keep last good
 			}
