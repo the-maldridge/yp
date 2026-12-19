@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"svc/internal/agent"
+	"svc/internal/client"
 	"svc/internal/config"
 	"svc/internal/server"
 	"svc/internal/tlsid"
@@ -79,19 +80,19 @@ func runAgent(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	var client *http.Client
+	var httpc *http.Client
 	if cfg.TLS != nil {
 		rl, err := tlsid.NewReloader(*cfg.TLS, slog.Default())
 		if err != nil {
 			return err
 		}
 		go rl.Watch(ctx, tlsPoll, reloadSignal())
-		client = &http.Client{
+		httpc = &http.Client{
 			Timeout:   10 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: rl.ClientConfig(), ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 2},
+			Transport: client.NewTransport(rl.ClientConfig()),
 		}
 	}
-	return agent.New(cfg, client, slog.Default()).Run(ctx)
+	return agent.New(cfg, httpc, slog.Default()).Run(ctx)
 }
 
 func runServer(ctx context.Context, args []string) error {

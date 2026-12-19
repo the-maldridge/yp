@@ -5,6 +5,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,7 +51,33 @@ type Client struct {
 	Wait time.Duration
 }
 
-// New returns a client. A nil httpc uses a default client.
+// A dead server is noticed within about pingAfter+pingTimeout. A shorter
+// timeout drops live connections when a server's link is full: at 8000 agents
+// and more churn than the link could carry, 4s caused four times the
+// reconnects that 6s did, and twice the failed heartbeats.
+const (
+	pingAfter   = 2 * time.Second
+	pingTimeout = 6 * time.Second
+)
+
+// NewTransport returns the transport to use with a server; tc may be nil for
+// plain HTTP.
+//
+// A watch can wait a minute without hearing anything, so a server that
+// vanishes without its reset arriving would go unnoticed until something else
+// was sent on the connection. An HTTP/2 connection that has been silent for
+// pingAfter is therefore pinged, and dropped if no answer comes.
+func NewTransport(tc *tls.Config) *http.Transport {
+	return &http.Transport{
+		TLSClientConfig:     tc,
+		ForceAttemptHTTP2:   true,
+		MaxIdleConnsPerHost: 2,
+		HTTP2:               &http.HTTP2Config{SendPingTimeout: pingAfter, PingTimeout: pingTimeout},
+	}
+}
+
+// New returns a client. A nil httpc uses a default client, which does not
+// notice a silent server; see NewTransport.
 func New(httpc *http.Client, servers ...string) *Client {
 	if httpc == nil {
 		httpc = &http.Client{}
