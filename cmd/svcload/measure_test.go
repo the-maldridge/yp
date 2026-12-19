@@ -77,3 +77,14 @@ func TestLostServerUnsettlesAWatcher(t *testing.T) {
 		t.Fatalf("losing a server observes no change: %v %d", lat, missing)
 	}
 }
+
+func TestStragglersKeepsOnlyTheLateAndTheirHistory(t *testing.T) {
+	got := stragglers([][]event{
+		{{0, 10}, {1100 * ms, 9}},
+		{{0, 10}, {5000 * ms, lost}, {5100 * ms, 9}},
+		{{0, 10}},
+	}, 9, 1000*ms, time.Second)
+	if len(got) != 2 || len(got[0]) != 2 || got[0][0] != [2]int64{4000, lost} || got[0][1] != [2]int64{4100, 9} || len(got[1]) != 0 {
+		t.Fatal(got)
+	}
+}

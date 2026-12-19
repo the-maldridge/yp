@@ -594,17 +594,17 @@ func (h *harness) makeAgents() ([]*agent, error) {
 				Name: sn, ID: sn, Port: 8000 + s, Tags: []string{"prod"}, Health: model.Passing,
 			})
 		}
-		tr := &http.Transport{ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 2}
+		var tc *tls.Config
 		if h.o.useTLS {
 			iss, err := h.ca.Issue([]string{name + "-mgmt.dc1.example.net"}, nil)
 			if err != nil {
 				return nil, err
 			}
-			tr.TLSClientConfig = &tls.Config{
+			tc = &tls.Config{
 				MinVersion: tls.VersionTLS13, RootCAs: h.pool, Certificates: []tls.Certificate{iss.TLS},
 			}
 		}
-		a.cl = client.New(&http.Client{Transport: &transport{RoundTripper: tr, h: h, a: a}}, h.servers...)
+		a.cl = client.New(&http.Client{Transport: &transport{RoundTripper: client.NewTransport(tc), h: h, a: a}}, h.servers...)
 		agents[i] = a
 	}
 	return agents, nil
@@ -708,6 +708,7 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	res.Settle, res.SettleMissing = millis(lat), missing
 	res.Decode, res.DecodeMissing = millis(dec), decMissing
 	res.Smallest = smallest(all, t0.UnixNano())
+	res.Stragglers = stragglers(all, want, from.UnixNano(), 3*time.Second)
 	res.BeatOK, res.BeatErr, res.WatchErr = h.beatOK.Load(), h.beatErr.Load(), h.watchErr.Load()
 	h.latMu.Lock()
 	beats, shakes := slices.Clone(h.beats), slices.Clone(h.handshakes)

@@ -99,6 +99,25 @@ func smallest(evs [][]event, t0 int64) int {
 	return low
 }
 
+// stragglers returns what each watcher that settled later than limit after t0,
+// or never, received from t0 on, as [milliseconds after t0, count] pairs.
+func stragglers(evs [][]event, want int, t0 int64, limit time.Duration) [][][2]int64 {
+	var out [][][2]int64
+	for _, ev := range evs {
+		if at, ok := settled(ev, want); ok && at-t0 <= int64(limit) {
+			continue
+		}
+		var h [][2]int64
+		for _, e := range ev {
+			if e.at >= t0 {
+				h = append(h, [2]int64{(e.at - t0) / int64(time.Millisecond), int64(e.count)})
+			}
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
 // result is what one process measured. Latencies are kept raw, in
 // milliseconds, so that runs spread over several processes can be merged.
 type result struct {
@@ -115,6 +134,10 @@ type result struct {
 	Churn         []float64 `json:"churn_ms,omitempty"`
 	ChurnMissing  int       `json:"churn_missing"`
 	Smallest      int       `json:"smallest_result"`
+
+	// Stragglers explains the tail: the history of each watcher that took
+	// over 3s, where a count of -1 is the loss of its server.
+	Stragglers [][][2]int64 `json:"stragglers"`
 
 	BeatOK      uint64    `json:"heartbeat_ok"`
 	BeatErr     uint64    `json:"heartbeat_errors"`
