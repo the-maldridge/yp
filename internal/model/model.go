@@ -7,6 +7,9 @@ import (
 	"sort"
 )
 
+// AnyDC in a query means every datacenter, so none may have it as its name.
+const AnyDC = "any"
+
 // Health is the agent-reported health of a service. Higher is worse.
 type Health int
 

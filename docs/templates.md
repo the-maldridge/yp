@@ -38,6 +38,9 @@ backend web
 - `service(name, tag=, dc=, node=, health="passing")`: a list of instances in a
   stable order, in the form `svc query -json` prints. Fields that JSON leaves out
   when empty are always there: `tags` is `[]` and `labels` is `{}`.
+  Without `dc` these are the instances of the agent's own datacenter;
+  `dc="any"` gives those of all. To use other sites only when there is nothing
+  here: `{% for s in service("web") or service("web", dc="any") %}`.
 - `node`: this host's `name`, `dc` and `address`.
 - `env`: the agent's environment.
 - `fail(message)`: gives up and keeps the old file, for instance when a list is

@@ -172,6 +172,21 @@ func TestEndlessTemplateIsStopped(t *testing.T) {
 	}
 }
 
+// The documented way to prefer this site's instances.
+func TestFallBackToOtherDatacenters(t *testing.T) {
+	for local, want := range map[string]string{"": "any ", "here": "here "} {
+		got, err := Render(`{% for s in service("web") or service("web", dc="any") %}{{ s.node }} {% endfor %}`, Node{}, func(q client.Query) ([]model.Instance, error) {
+			if q.DC == "" && local == "" {
+				return nil, nil
+			}
+			return []model.Instance{{Node: q.DC + local}}, nil
+		})
+		if local != "" && err == nil && got != want || local == "" && got != want || err != nil {
+			t.Errorf("%q: %q %v", local, got, err)
+		}
+	}
+}
+
 // Nesting that stops by itself is fine.
 func TestBoundedRecursion(t *testing.T) {
 	got, err := render(`{% macro f(n) %}{{ n }}{% if n > 0 %}{{ f(n - 1) }}{% endif %}{% endmacro %}{{ f(9) }}`)

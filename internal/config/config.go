@@ -2,7 +2,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -11,6 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"svc/internal/model"
 	"svc/internal/tlsid"
 )
 
@@ -149,6 +152,57 @@ type Server struct {
 	// metrics over plain HTTP, with no write endpoints. Put authentication in
 	// front of it where a site requires it.
 	PublicListen string `yaml:"public_listen"`
+
+	// Peers are the other datacenters, whose nodes are copied here.
+	Peers []Peer `yaml:"peers"`
+	// PeerTTL is how long a datacenter's nodes are kept when none of its
+	// servers can be reached. After that it is taken to be dead and all of its
+	// nodes are dropped, until a server there answers again. Time during which
+	// this server was not running counts. Defaults to 1h.
+	PeerTTL Duration `yaml:"peer_ttl"`
+	// StateDir holds the copies of the peers across restarts.
+	StateDir string `yaml:"state_dir"`
+}
+
+// Peer is another datacenter.
+type Peer struct {
+	DC string `yaml:"dc"`
+	// Servers are the base URLs of its servers. One is followed at a time.
+	Servers []string `yaml:"servers"`
+	// CA is the authority for those servers. Defaults to the CA in TLS.
+	CA string `yaml:"ca"`
+}
+
+func (c *Server) validatePeers() error {
+	if c.PeerTTL < 0 {
+		return errors.New("peer_ttl must be positive")
+	}
+	if c.PeerTTL == 0 {
+		c.PeerTTL = Duration(time.Hour)
+	}
+	if len(c.Peers) > 0 && !filepath.IsAbs(c.StateDir) {
+		return errors.New("peers need a state_dir, as an absolute path")
+	}
+	seen := map[string]bool{c.DC: true, model.AnyDC: true, "": true}
+	for _, p := range c.Peers {
+		if seen[p.DC] {
+			return fmt.Errorf("peer %q: dc must be given, and differ from this server's, the other peers' and %q", p.DC, model.AnyDC)
+		}
+		seen[p.DC] = true
+		if len(p.Servers) == 0 {
+			return fmt.Errorf("peer %s: at least one server is required", p.DC)
+		}
+		for _, s := range p.Servers {
+			u, err := url.Parse(s)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.Trim(u.Path, "/") != "" {
+				return fmt.Errorf("peer %s: server %q is not like https://host:8500", p.DC, s)
+			}
+			if u.Scheme == "https" && c.TLS == nil && p.CA == "" {
+				return fmt.Errorf("peer %s: server %s is https but there is no ca or tls", p.DC, s)
+			}
+		}
+	}
+	return nil
 }
 
 func load(path string, v any) error {
@@ -185,8 +239,8 @@ func LoadAgent(path string) (*Agent, error) {
 		c.Rescan = Duration(time.Minute)
 	}
 	switch {
-	case c.DC == "":
-		return nil, fmt.Errorf("%s: dc is required", path)
+	case c.DC == "" || c.DC == model.AnyDC:
+		return nil, fmt.Errorf("%s: dc is required and must not be %q", path, model.AnyDC)
 	case c.ServicesDir == "":
 		return nil, fmt.Errorf("%s: services_dir is required", path)
 	case len(c.Servers) == 0:
@@ -217,8 +271,11 @@ func LoadServer(path string) (*Server, error) {
 	if c.Listen == "" {
 		c.Listen = ":8500"
 	}
-	if c.DC == "" {
-		return nil, fmt.Errorf("%s: dc is required", path)
+	if c.DC == "" || c.DC == model.AnyDC {
+		return nil, fmt.Errorf("%s: dc is required and must not be %q", path, model.AnyDC)
+	}
+	if err := c.validatePeers(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if c.TLS != nil {
 		if err := c.TLS.Validate(); err != nil {

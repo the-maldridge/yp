@@ -166,24 +166,42 @@ func (r *Reloader) ServerConfig() *tls.Config {
 // library so that a reloaded CA bundle applies to new connections. It performs
 // the same chain and name checks the library would.
 func (r *Reloader) ClientConfig() *tls.Config {
+	c := verifyWith(func() (*x509.CertPool, error) {
+		_, pool := r.current()
+		return pool, nil
+	})
+	c.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		c, _ := r.current()
+		return c, nil
+	}
+	return c
+}
+
+// CAConfig returns a client config that presents no certificate and verifies
+// the server's against the CA file, which is read for each new connection so
+// that it can be replaced.
+func CAConfig(path string) *tls.Config {
+	return verifyWith(func() (*x509.CertPool, error) { return LoadCA(path) })
+}
+
+func verifyWith(roots func() (*x509.CertPool, error)) *tls.Config {
 	return &tls.Config{
-		MinVersion: tls.VersionTLS13,
-		NextProtos: []string{"h2", "http/1.1"},
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			c, _ := r.current()
-			return c, nil
-		},
+		MinVersion:         tls.VersionTLS13,
+		NextProtos:         []string{"h2", "http/1.1"},
 		InsecureSkipVerify: true, // verification happens in VerifyConnection below
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			if len(cs.PeerCertificates) == 0 {
 				return errors.New("server presented no certificate")
 			}
-			_, pool := r.current()
+			pool, err := roots()
+			if err != nil {
+				return err
+			}
 			inter := x509.NewCertPool()
 			for _, c := range cs.PeerCertificates[1:] {
 				inter.AddCert(c)
 			}
-			_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{
+			_, err = cs.PeerCertificates[0].Verify(x509.VerifyOptions{
 				Roots: pool, Intermediates: inter, DNSName: cs.ServerName,
 				KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 			})

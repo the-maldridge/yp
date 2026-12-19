@@ -73,7 +73,7 @@ func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, er
 	} else {
 		fs.BoolVar(&s.json, "json", false, "print JSON")
 		fs.StringVar(&s.q.Health, "health", "passing", "worst health to include: passing, warning, critical or any")
-		fs.StringVar(&s.q.DC, "dc", "", "only this datacenter")
+		fs.StringVar(&s.q.DC, "dc", "", "only this datacenter, or any for all of them (default: the server's own)")
 		fs.StringVar(&s.q.Node, "node", "", "only this node")
 		fs.StringVar(&s.q.Tag, "tag", "", "only instances with this tag")
 	}

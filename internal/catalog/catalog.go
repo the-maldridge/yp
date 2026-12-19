@@ -20,6 +20,8 @@ type key struct{ dc, node string }
 type entry struct {
 	node    model.Node
 	deleted bool
+	// copied marks a node of another datacenter; see Copy.
+	copied bool
 	// seq is the catalog index at which this entry last changed.
 	seq uint64
 	// deletedAt is when the tombstone was created.
@@ -45,6 +47,9 @@ type Catalog struct {
 	// index starts from the clock, so that a restarted server does not reuse
 	// the numbers its clients still hold, and then counts changes.
 	index uint64
+	// ownChange is the index of the last change to a node that is not copied,
+	// and forgot that of the last such deletion that Sweep removed.
+	ownChange, forgot uint64
 	// changed is closed and replaced on every mutation.
 	changed chan struct{}
 	svcs    serviceIndex
@@ -71,11 +76,17 @@ func (c *Catalog) Index() uint64 {
 	return c.index
 }
 
+// bump records a change to one of this server's own nodes.
 func (c *Catalog) bump() uint64 {
 	c.index++
+	c.ownChange = c.index
+	c.wakeAll()
+	return c.index
+}
+
+func (c *Catalog) wakeAll() {
 	close(c.changed)
 	c.changed = make(chan struct{})
-	return c.index
 }
 
 // Upsert stores n if its generation is newer than what is held. It reports
@@ -134,8 +145,8 @@ func (c *Catalog) Delete(dc, node string, gen uint64) bool {
 	return true
 }
 
-// ExpireLeases tombstones every live node whose agent has not pushed within
-// its lease (the node's own LeaseMS, or defaultTTL when unset) and returns the
+// ExpireLeases tombstones every live node, other than copied ones, whose agent
+// has not pushed within its lease (the node's own LeaseMS, or defaultTTL when unset) and returns the
 // names of the expired nodes. The tombstone keeps the node's generation, so
 // the agent's next push, which is newer, brings the node back.
 func (c *Catalog) ExpireLeases(defaultTTL time.Duration) []string {
@@ -144,7 +155,7 @@ func (c *Catalog) ExpireLeases(defaultTTL time.Duration) []string {
 	defer c.mu.Unlock()
 	var expired []string
 	for k, e := range c.entries {
-		if e.deleted {
+		if e.deleted || e.copied {
 			continue
 		}
 		ttl := defaultTTL
@@ -172,24 +183,23 @@ type Stats struct {
 	Index    uint64
 	Nodes    int
 	Services int
-	DCs      int
+	// DCs is the number of live nodes in each datacenter that has any.
+	DCs map[string]int
 }
 
 // Stats returns current counts of live records.
 func (c *Catalog) Stats() Stats {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	st := Stats{Index: c.index}
-	dcs := map[string]bool{}
+	st := Stats{Index: c.index, DCs: map[string]int{}}
 	for k, e := range c.entries {
 		if e.deleted {
 			continue
 		}
 		st.Nodes++
 		st.Services += len(e.node.Services)
-		dcs[k.dc] = true
+		st.DCs[k.dc]++
 	}
-	st.DCs = len(dcs)
 	return st
 }
 
@@ -203,6 +213,7 @@ func (c *Catalog) Sweep(ttl time.Duration) int {
 	for k, e := range c.entries {
 		if e.deleted && e.deletedAt.Before(cutoff) {
 			delete(c.entries, k)
+			c.forgot = max(c.forgot, e.seq)
 			n++
 		}
 	}

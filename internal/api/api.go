@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"svc/internal/catalog"
@@ -27,7 +28,9 @@ var ErrForbidden = errors.New("forbidden")
 
 // API wires catalog operations to HTTP handlers.
 type API struct {
-	Catalog   *catalog.Catalog
+	Catalog *catalog.Catalog
+	// DC is the datacenter that queries mean when they name none.
+	DC        string
 	Authorize Authorizer
 	// Ready reports whether the catalog is complete enough to answer from.
 	// While it is false reads fail with 503, so that clients try another
@@ -38,10 +41,39 @@ type API struct {
 	// reads then end with 503, as do later ones, so that clients move to
 	// another server.
 	Stopping <-chan struct{}
+	// Peers, if set, describes the other datacenters being followed.
+	Peers func() []PeerStatus
 	// Answers, if set, counts the answers to service queries.
 	Answers *Answers
 
 	enc encodedCache
+
+	feedOnce sync.Once
+	feed     string
+}
+
+// PeerStatus says how well another datacenter is being followed.
+type PeerStatus struct {
+	DC string `json:"dc"`
+	// Up is false while none of its servers answers.
+	Up bool `json:"up"`
+	// AgeSeconds is the time since one last did.
+	AgeSeconds float64 `json:"age_seconds"`
+	// Dead means that this is longer than peer_ttl, so that its nodes have
+	// been dropped.
+	Dead bool `json:"dead"`
+}
+
+// dc returns the datacenter that a request asks for, "" meaning all.
+func (a *API) dc(r *http.Request) string {
+	switch dc := r.URL.Query().Get("dc"); dc {
+	case "":
+		return a.DC
+	case model.AnyDC:
+		return ""
+	default:
+		return dc
+	}
 }
 
 // Handler returns the full API: reads and agent writes.
@@ -66,6 +98,7 @@ func (a *API) reads(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/nodes", a.whenReady(a.nodes))
 	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.whenReady(a.node))
 	mux.HandleFunc("GET /v1/dcs", a.whenReady(a.dcs))
+	mux.HandleFunc("GET /v1/replica", a.whenReady(a.replica))
 }
 
 func (a *API) whenReady(h http.HandlerFunc) http.HandlerFunc {
@@ -215,7 +248,7 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	q := catalog.Query{DC: v.Get("dc"), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
+	q := catalog.Query{DC: a.dc(r), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
 	switch h := v.Get("health"); h {
 	case "", "passing":
 	case "any":
@@ -286,7 +319,7 @@ func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	idx := a.Catalog.Index()
-	ns := a.Catalog.Nodes(r.URL.Query().Get("dc"))
+	ns := a.Catalog.Nodes(a.dc(r))
 	if ns == nil {
 		ns = []model.Node{}
 	}
@@ -308,7 +341,11 @@ func (a *API) dcs(w http.ResponseWriter, r *http.Request) {
 	if d == nil {
 		d = []string{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dcs": d})
+	peers := []PeerStatus{}
+	if a.Peers != nil {
+		peers = a.Peers()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dcs": d, "peers": peers})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

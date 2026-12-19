@@ -59,3 +59,31 @@ func TestTemplateRules(t *testing.T) {
 		}
 	}
 }
+
+func TestPeerRules(t *testing.T) {
+	const dc2 = "{dc: dc2, servers: [http://x:1]}"
+	for body, ok := range map[string]bool{
+		"dc: dc1": true,
+		"dc: any": false,
+		"dc: dc1\nstate_dir: /s\npeer_ttl: 10m\npeers: [" + dc2 + "]":                  true,
+		"dc: dc1\nstate_dir: /s\npeers: [{dc: dc2, ca: /ca, servers: [https://x:1/]}]": true,
+		"dc: dc1\nstate_dir: /s\npeer_ttl: -1s\npeers: [" + dc2 + "]":                  false,
+		"dc: dc1\npeers: [" + dc2 + "]":                                                false,
+		"dc: dc2\nstate_dir: /s\npeers: [" + dc2 + "]":                                 false,
+		"dc: dc1\nstate_dir: /s\npeers: [" + dc2 + ", " + dc2 + "]":                    false,
+		"dc: dc1\nstate_dir: /s\npeers: [{dc: any, servers: [http://x]}]":              false,
+		"dc: dc1\nstate_dir: /s\npeers: [{dc: dc2}]":                                   false,
+		"dc: dc1\nstate_dir: /s\npeers: [{dc: dc2, servers: [x:1]}]":                   false,
+		"dc: dc1\nstate_dir: /s\npeers: [{dc: dc2, servers: [https://x:1]}]":           false,
+	} {
+		path := filepath.Join(t.TempDir(), "server.yaml")
+		os.WriteFile(path, []byte(body+"\n"), 0o600)
+		c, err := LoadServer(path)
+		if (err == nil) != ok {
+			t.Errorf("%s: %v", body, err)
+		}
+		if err == nil && c.PeerTTL == 0 {
+			t.Errorf("%s: no default ttl", body)
+		}
+	}
+}

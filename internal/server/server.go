@@ -4,10 +4,14 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +19,7 @@ import (
 	"svc/internal/api"
 	"svc/internal/catalog"
 	"svc/internal/config"
+	"svc/internal/replica"
 	"svc/internal/tlsid"
 )
 
@@ -28,6 +33,7 @@ type Server struct {
 	// stopping is closed by Stop.
 	stopping chan struct{}
 	stopOnce sync.Once
+	peers    []*replica.Peer
 
 	answers     api.Answers
 	expirations atomic.Uint64
@@ -45,6 +51,37 @@ func New(cfg *config.Server, log *slog.Logger) *Server {
 		s.readyAt = s.readyAt.Add(time.Duration(*cfg.Warmup))
 	}
 	return s
+}
+
+// FollowPeers sets up the copies of the configured peers, which Run then keeps.
+// tc is the TLS to use for those that have no CA of their own. Call it before
+// Run and before serving.
+func (s *Server) FollowPeers(tc *tls.Config) error {
+	if len(s.cfg.Peers) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(s.cfg.StateDir, 0o750); err != nil {
+		return err
+	}
+	for _, p := range s.cfg.Peers {
+		tc := tc
+		if p.CA != "" {
+			if _, err := tlsid.LoadCA(p.CA); err != nil {
+				return fmt.Errorf("peer %s: %w", p.DC, err)
+			}
+			tc = tlsid.CAConfig(p.CA)
+		}
+		s.peers = append(s.peers, replica.New(p, time.Duration(s.cfg.PeerTTL), s.cfg.StateDir, tc, s.Catalog, s.log))
+	}
+	return nil
+}
+
+func (s *Server) peerStatus() []api.PeerStatus {
+	out := make([]api.PeerStatus, len(s.peers))
+	for i, p := range s.peers {
+		out[i] = p.Status()
+	}
+	return out
 }
 
 // Stop refuses reads from now on and ends those that are waiting, so that
@@ -72,29 +109,26 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "ready")
 }
 
-// Authorizer returns the registration check, or nil if TLS is not configured
-// (development only: registration is then unauthenticated).
+// Authorizer returns the registration check.
 //
-// A write is allowed only when the client presented a certificate that
-// verified against the CA, the node's datacenter is this server's, and one of
-// the certificate's DNS names speaks for the node (see tlsid.Matcher).
+// A write is allowed only when the node's datacenter is this server's, the
+// client presented a certificate that verified against the CA, and one of the
+// certificate's DNS names speaks for the node (see tlsid.Matcher). Without TLS,
+// which is for development only, the certificate is not asked for.
 func (s *Server) Authorizer() api.Authorizer {
-	if s.cfg.TLS == nil {
-		return nil
-	}
 	m := tlsid.Matcher{
 		StripSuffixes:  s.cfg.Identity.StripSuffixes,
 		AllowedDomains: s.cfg.Identity.AllowedDomains,
 	}
 	return func(r *http.Request, dc, node string) error {
 		names := tlsid.PeerNames(r.TLS)
-		if len(names) == 0 {
+		if s.cfg.TLS != nil && len(names) == 0 {
 			return errors.New("a verified client certificate is required")
 		}
 		if dc != s.cfg.DC {
 			return fmt.Errorf("%w: node dc %q is not this server's dc %q", api.ErrForbidden, dc, s.cfg.DC)
 		}
-		if !m.Match(node, names) {
+		if s.cfg.TLS != nil && !m.Match(node, names) {
 			return fmt.Errorf("%w: certificate names %v do not match node %q", api.ErrForbidden, names, node)
 		}
 		return nil
@@ -104,7 +138,7 @@ func (s *Server) Authorizer() api.Authorizer {
 // Handler returns the full API (reads and agent writes) plus /metrics and /ready.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).Handler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, DC: s.cfg.DC, Peers: s.peerStatus, Authorize: s.Authorizer(), Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).Handler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux
@@ -114,7 +148,7 @@ func (s *Server) Handler() http.Handler {
 // plain HTTP listener. It has no write endpoints.
 func (s *Server) PublicHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).ReadHandler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, DC: s.cfg.DC, Peers: s.peerStatus, Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux
@@ -134,8 +168,13 @@ func (s *Server) Sweep() []string {
 	return expired
 }
 
-// Run sweeps leases until ctx is done.
+// Run sweeps leases and follows the peers until ctx is done.
 func (s *Server) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for _, p := range s.peers {
+		wg.Go(func() { p.Run(ctx) })
+	}
 	t := time.NewTicker(time.Duration(s.cfg.SweepInterval))
 	defer t.Stop()
 	for {
@@ -159,8 +198,34 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE svc_catalog_index gauge\nsvc_catalog_index %d\n", st.Index)
 	fmt.Fprintf(w, "# TYPE svc_catalog_nodes gauge\nsvc_catalog_nodes %d\n", st.Nodes)
 	fmt.Fprintf(w, "# TYPE svc_catalog_services gauge\nsvc_catalog_services %d\n", st.Services)
-	fmt.Fprintf(w, "# TYPE svc_catalog_dcs gauge\nsvc_catalog_dcs %d\n", st.DCs)
+	fmt.Fprintf(w, "# TYPE svc_catalog_dcs gauge\nsvc_catalog_dcs %d\n", len(st.DCs))
+	fmt.Fprintf(w, "# TYPE svc_dc_nodes gauge\n")
+	for _, dc := range slices.Sorted(maps.Keys(st.DCs)) {
+		fmt.Fprintf(w, "svc_dc_nodes{dc=%q} %d\n", dc, st.DCs[dc])
+	}
+	if peers := s.peerStatus(); len(peers) > 0 {
+		for _, m := range []struct {
+			name  string
+			value func(api.PeerStatus) float64
+		}{
+			{"svc_peer_up", func(p api.PeerStatus) float64 { return gauge(p.Up) }},
+			{"svc_peer_dead", func(p api.PeerStatus) float64 { return gauge(p.Dead) }},
+			{"svc_peer_age_seconds", func(p api.PeerStatus) float64 { return p.AgeSeconds }},
+		} {
+			fmt.Fprintf(w, "# TYPE %s gauge\n", m.name)
+			for _, p := range peers {
+				fmt.Fprintf(w, "%s{dc=%q} %g\n", m.name, p.DC, m.value(p))
+			}
+		}
+	}
 	fmt.Fprintf(w, "# TYPE svc_lease_expirations_total counter\nsvc_lease_expirations_total %d\n", s.expirations.Load())
 	fmt.Fprintf(w, "# TYPE svc_sweeps_total counter\nsvc_sweeps_total %d\n", s.sweeps.Load())
 	s.answers.WriteMetrics(w)
+}
+
+func gauge(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
 }

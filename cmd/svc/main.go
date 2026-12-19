@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -112,11 +113,9 @@ func runServer(ctx context.Context, args []string) error {
 		return err
 	}
 	s := server.New(cfg, slog.Default())
-	go s.Run(ctx)
-
 	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler()}
 	servers := []*http.Server{srv}
-	errc := make(chan error, 2)
+	var peerTLS *tls.Config
 	if cfg.TLS != nil {
 		rl, err := tlsid.NewReloader(*cfg.TLS, slog.Default())
 		if err != nil {
@@ -124,6 +123,16 @@ func runServer(ctx context.Context, args []string) error {
 		}
 		go rl.Watch(ctx, tlsPoll, reloadSignal())
 		srv.TLSConfig = rl.ServerConfig()
+		peerTLS = rl.ClientConfig()
+	}
+	if err := s.FollowPeers(peerTLS); err != nil {
+		return err
+	}
+	running := make(chan struct{})
+	go func() { s.Run(ctx); close(running) }()
+
+	errc := make(chan error, 2)
+	if cfg.TLS != nil {
 		go func() { errc <- srv.ListenAndServeTLS("", "") }()
 		slog.Info("server listening with mTLS", "addr", cfg.Listen, "dc", cfg.DC)
 	} else {
@@ -150,5 +159,6 @@ func runServer(ctx context.Context, args []string) error {
 	for _, sv := range servers {
 		sv.Shutdown(c)
 	}
+	<-running // the copies of peers are saved
 	return nil
 }
