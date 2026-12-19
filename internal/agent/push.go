@@ -23,7 +23,9 @@ type Agent struct {
 	client *http.Client
 	log    *slog.Logger
 	gen    atomic.Uint64
-	wake   chan struct{}
+	checks *checker
+	// wake has one channel per server, in the order of cfg.Servers.
+	wake []chan struct{}
 }
 
 // New returns an agent. client is used for all server requests; it carries
@@ -38,8 +40,11 @@ func New(cfg *config.Agent, client *http.Client, log *slog.Logger) *Agent {
 	a := &Agent{
 		cfg: cfg, client: client, log: log,
 		loader: NewLoader(cfg.ServicesDir, log),
-		wake:   make(chan struct{}, 1),
 	}
+	for range cfg.Servers {
+		a.wake = append(a.wake, make(chan struct{}, 1))
+	}
+	a.checks = newChecker(cfg.Address, log, a.Poke)
 	// Seed from the clock so generations keep increasing across restarts.
 	a.gen.Store(uint64(time.Now().UnixNano()))
 	return a
@@ -55,8 +60,9 @@ func (a *Agent) nextGen() uint64 { return a.gen.Add(1) }
 func (a *Agent) Snapshot() model.Node {
 	defs := a.loader.Definitions()
 	svcs := make([]model.Service, len(defs))
-	for i, d := range defs {
-		svcs[i] = d.Service
+	for i := range defs {
+		svcs[i] = defs[i].Service
+		svcs[i].Health, svcs[i].HealthOutput = a.checks.health(&defs[i])
 	}
 	return model.Node{
 		Name: a.cfg.Node, DC: a.cfg.DC, Address: a.cfg.Address,
@@ -64,67 +70,85 @@ func (a *Agent) Snapshot() model.Node {
 	}
 }
 
-// Poke asks the push loop to push soon (after a change in definitions or health).
+// Poke asks for a push soon (after a change in definitions or health).
 func (a *Agent) Poke() {
-	select {
-	case a.wake <- struct{}{}:
-	default:
+	for _, w := range a.wake {
+		select {
+		case w <- struct{}{}:
+		default:
+		}
 	}
 }
 
-// Run loads services and pushes until ctx is done, then deregisters.
+// Run loads services, checks them and pushes until ctx is done, then
+// deregisters.
 func (a *Agent) Run(ctx context.Context) error {
+	// Servers may still hold this node from before a restart. Pushing services
+	// before they are loaded and checked would take them away from watchers
+	// for a moment, so wait, though not so long that the lease might run out.
+	if _, err := a.loader.Scan(); err != nil {
+		a.log.Error("service scan failed", "dir", a.cfg.ServicesDir, "err", err)
+	}
+	a.checks.set(ctx, a.loader.Definitions())
+	a.checks.awaitFirst(ctx, time.Duration(a.cfg.Lease)/3)
+
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if err := a.loader.Run(ctx, time.Duration(a.cfg.Rescan), a.Poke); err != nil {
+	wg.Go(func() {
+		err := a.loader.Run(ctx, time.Duration(a.cfg.Rescan), func() {
+			a.checks.set(ctx, a.loader.Definitions())
+			a.Poke()
+		})
+		if err != nil {
 			a.log.Error("service loader stopped", "err", err)
 		}
-	}()
+	})
+	a.Poke()
+	for i, server := range a.cfg.Servers {
+		wg.Go(func() { a.pushLoop(ctx, server, a.wake[i]) })
+	}
+	wg.Wait()
+	a.checks.wg.Wait()
+	a.deregister()
+	return nil
+}
 
+// pushLoop keeps one server up to date until ctx is done. Each server has its
+// own, so one that hangs does not delay a change on its way to the others.
+func (a *Agent) pushLoop(ctx context.Context, server string, wake <-chan struct{}) {
 	renew := time.NewTicker(time.Duration(a.cfg.Lease) / 3)
 	defer renew.Stop()
-	a.Poke()
 	for {
 		select {
 		case <-ctx.Done():
-			wg.Wait()
-			a.deregister()
-			return nil
-		case <-a.wake:
-			time.Sleep(50 * time.Millisecond) // let bursts of changes coalesce
+			return
+		case <-wake:
+			sleep(ctx, 50*time.Millisecond) // let bursts of changes coalesce
 			select {
-			case <-a.wake:
+			case <-wake:
 			default:
 			}
-			a.pushAll(ctx)
 		case <-renew.C:
-			a.pushAll(ctx)
 		}
+		a.push(ctx, server)
 	}
 }
 
-// pushAll sends one snapshot to every server concurrently. A failing server
-// never delays the others; it simply receives the next snapshot.
-func (a *Agent) pushAll(ctx context.Context) {
-	n := a.Snapshot()
-	body, err := json.Marshal(n)
+func sleep(ctx context.Context, d time.Duration) {
+	select {
+	case <-time.After(d):
+	case <-ctx.Done():
+	}
+}
+
+func (a *Agent) push(ctx context.Context, server string) {
+	body, err := json.Marshal(a.Snapshot())
 	if err != nil {
 		a.log.Error("marshal node", "err", err)
 		return
 	}
-	var wg sync.WaitGroup
-	for _, s := range a.cfg.Servers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if err := a.do(ctx, http.MethodPut, s+"/v1/agent/node", body); err != nil {
-				a.log.Warn("push failed", "server", s, "err", err)
-			}
-		}()
+	if err := a.do(ctx, http.MethodPut, server+"/v1/agent/node", body); err != nil && ctx.Err() == nil {
+		a.log.Warn("push failed", "server", server, "err", err)
 	}
-	wg.Wait()
 }
 
 // deregister removes the node from every server on graceful shutdown.

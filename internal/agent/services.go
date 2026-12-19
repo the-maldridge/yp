@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -21,20 +22,6 @@ import (
 
 	"svc/internal/model"
 )
-
-// Check describes how the agent determines a service's health.
-type Check struct {
-	// Type is "tcp", "http" or "exec".
-	Type string `yaml:"type"`
-	// Target is host:port for tcp, a URL for http. For tcp and http an empty
-	// target defaults to the service's own address and port.
-	Target string `yaml:"target,omitempty"`
-	// Command is the argv for exec checks; exit 0 is passing, 1 warning,
-	// anything else critical.
-	Command  []string `yaml:"command,omitempty"`
-	Interval string   `yaml:"interval,omitempty"`
-	Timeout  string   `yaml:"timeout,omitempty"`
-}
 
 // ServiceDef is one entry in a service file. The datacenter and host are never
 // part of a definition; the agent stamps them from its own config.
@@ -94,23 +81,9 @@ func (d ServiceDef) toDefinition(file string) (Definition, error) {
 	if err := s.Validate(); err != nil {
 		return Definition{}, err
 	}
-	if c := d.Check; c != nil {
-		switch c.Type {
-		case "tcp", "http":
-		case "exec":
-			if len(c.Command) == 0 {
-				return Definition{}, fmt.Errorf("service %q: exec check needs a command", s.ID)
-			}
-		default:
-			return Definition{}, fmt.Errorf("service %q: unknown check type %q", s.ID, c.Type)
-		}
-		for _, v := range []string{c.Interval, c.Timeout} {
-			if v == "" {
-				continue
-			}
-			if _, err := time.ParseDuration(v); err != nil {
-				return Definition{}, fmt.Errorf("service %q: %w", s.ID, err)
-			}
+	if d.Check != nil {
+		if err := d.Check.validate(&s); err != nil {
+			return Definition{}, fmt.Errorf("service %q: %w", s.ID, err)
 		}
 	}
 	return Definition{Service: s, Check: d.Check, File: file}, nil
@@ -176,7 +149,7 @@ func (l *Loader) Scan() (bool, error) {
 		l.errs = errs
 		return false, err
 	}
-	changed := !sameDefs(l.byFile, next)
+	changed := !reflect.DeepEqual(l.byFile, next)
 	l.byFile, l.errs = next, errs
 	return changed, nil
 }
@@ -212,19 +185,6 @@ func checkDuplicates(m map[string][]Definition) error {
 		}
 	}
 	return nil
-}
-
-func sameDefs(a, b map[string][]Definition) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, av := range a {
-		bv, ok := b[k]
-		if !ok || fmt.Sprintf("%+v", av) != fmt.Sprintf("%+v", bv) {
-			return false
-		}
-	}
-	return true
 }
 
 // Definitions returns all loaded definitions, sorted by service ID.
