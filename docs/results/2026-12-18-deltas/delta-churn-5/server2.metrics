@@ -1,0 +1,22 @@
+# TYPE svc_ready gauge
+svc_ready 1
+# TYPE svc_catalog_index gauge
+svc_catalog_index 1797657743709679
+# TYPE svc_catalog_nodes gauge
+svc_catalog_nodes 8000
+# TYPE svc_catalog_services gauge
+svc_catalog_services 40000
+# TYPE svc_catalog_dcs gauge
+svc_catalog_dcs 1
+# TYPE svc_lease_expirations_total counter
+svc_lease_expirations_total 0
+# TYPE svc_sweeps_total counter
+svc_sweeps_total 148
+# TYPE svc_service_answers_total counter
+svc_service_answers_total{kind="full"} 2485
+svc_service_answers_total{kind="delta"} 2095396
+svc_service_answers_total{kind="unchanged"} 2485
+# TYPE svc_service_answer_bytes_total counter
+svc_service_answer_bytes_total{kind="full"} 134667120
+svc_service_answer_bytes_total{kind="delta"} 338198394
+svc_service_answer_bytes_total{kind="unchanged"} 129220

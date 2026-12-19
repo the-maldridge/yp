@@ -1,0 +1,240 @@
+{
+ "layout": "b3",
+ "scenario": "churn",
+ "agents": 8000,
+ "flags": [
+  "-rate",
+  "10",
+  "-duration",
+  "60s",
+  "-decode-every",
+  "50"
+ ],
+ "kill": 0,
+ "t0": 1797658021.4282775,
+ "t1": 1797658152.491827,
+ "exit_codes": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "only_injected_expired": true,
+ "processes": 9,
+ "settle_ms": null,
+ "settle_missing": 7840,
+ "decode_ms": null,
+ "decode_missing": 160,
+ "wrong_lists": 107,
+ "churn_ms": {
+  "n": 4563782,
+  "p50": 983.8,
+  "p90": 5814.4,
+  "p99": 6758.3,
+  "max": 7057.1
+ },
+ "churn_missing": 236218,
+ "smallest_result": 7400,
+ "heartbeat_ok": 145995,
+ "heartbeat_errors": 146691,
+ "heartbeat_ms": {
+  "n": 145995,
+  "p50": 965.7,
+  "p90": 6105.8,
+  "p99": 6869.5,
+  "max": 9988.3
+ },
+ "watch_errors": 0,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "fanout_window_ms": [
+  0,
+  60000
+ ],
+ "heartbeat_fanout_ms": {
+  "n": 145761,
+  "p50": 964.8,
+  "p90": 6096.9,
+  "p99": 6862.6,
+  "max": 9988.3
+ },
+ "handshake_ms": null,
+ "hosts": {
+  "node1": {
+   "peak_cpu_pct": [
+    100,
+    100
+   ],
+   "peak_rx_MBps": 7.4,
+   "peak_tx_MBps": 12.6,
+   "tx_MB": 1420,
+   "rx_MB": 779,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 163095.0,
+   "min_mem_avail_MB": 964.0
+  },
+  "node2": {
+   "peak_cpu_pct": [
+    99,
+    98
+   ],
+   "peak_rx_MBps": 7.1,
+   "peak_tx_MBps": 12.1,
+   "tx_MB": 1354,
+   "rx_MB": 753,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 158507.0,
+   "min_mem_avail_MB": 938.0
+  },
+  "node3": {
+   "peak_cpu_pct": [
+    99,
+    99
+   ],
+   "peak_rx_MBps": 7.3,
+   "peak_tx_MBps": 12.5,
+   "tx_MB": 1390,
+   "rx_MB": 771,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 159704.0,
+   "min_mem_avail_MB": 969.0
+  },
+  "node4": {
+   "peak_cpu_pct": [
+    56,
+    52
+   ],
+   "peak_rx_MBps": 4.2,
+   "peak_tx_MBps": 3.6,
+   "tx_MB": 263,
+   "rx_MB": 474,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 7933.0,
+   "min_mem_avail_MB": 2656.0
+  },
+  "node5": {
+   "peak_cpu_pct": [
+    59,
+    53
+   ],
+   "peak_rx_MBps": 4.2,
+   "peak_tx_MBps": 2.4,
+   "tx_MB": 259,
+   "rx_MB": 471,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 7019.0,
+   "min_mem_avail_MB": 2667.0
+  },
+  "node6": {
+   "peak_cpu_pct": [
+    54,
+    49
+   ],
+   "peak_rx_MBps": 4.2,
+   "peak_tx_MBps": 2.3,
+   "tx_MB": 258,
+   "rx_MB": 468,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 6852.0,
+   "min_mem_avail_MB": 6676.0
+  },
+  "node7": {
+   "peak_cpu_pct": [
+    57,
+    54
+   ],
+   "peak_rx_MBps": 4.2,
+   "peak_tx_MBps": 2.4,
+   "tx_MB": 260,
+   "rx_MB": 473,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 6939.0,
+   "min_mem_avail_MB": 2673.0
+  },
+  "node8": {
+   "peak_cpu_pct": [
+    60,
+    55
+   ],
+   "peak_rx_MBps": 4.1,
+   "peak_tx_MBps": 2.4,
+   "tx_MB": 258,
+   "rx_MB": 470,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 7016.0,
+   "min_mem_avail_MB": 2669.0
+  },
+  "node9": {
+   "peak_cpu_pct": [
+    58,
+    54
+   ],
+   "peak_rx_MBps": 4.2,
+   "peak_tx_MBps": 2.4,
+   "tx_MB": 260,
+   "rx_MB": 472,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 7452.0,
+   "min_mem_avail_MB": 2675.0
+  },
+  "node10": {
+   "peak_cpu_pct": [
+    59,
+    54
+   ],
+   "peak_rx_MBps": 4.1,
+   "peak_tx_MBps": 2.4,
+   "tx_MB": 259,
+   "rx_MB": 472,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 6977.0,
+   "min_mem_avail_MB": 2684.0
+  },
+  "node11": {
+   "peak_cpu_pct": [
+    38,
+    12
+   ],
+   "peak_rx_MBps": 3.9,
+   "peak_tx_MBps": 2.2,
+   "tx_MB": 244,
+   "rx_MB": 432,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 6377.0,
+   "min_mem_avail_MB": 78599.0
+  },
+  "node12": {
+   "peak_cpu_pct": [
+    36,
+    12
+   ],
+   "peak_rx_MBps": 3.8,
+   "peak_tx_MBps": 2.3,
+   "tx_MB": 243,
+   "rx_MB": 429,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 6510.0,
+   "min_mem_avail_MB": 78660.0
+  }
+ }
+}

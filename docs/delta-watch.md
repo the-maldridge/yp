@@ -1,6 +1,7 @@
 # Sending watchers only what changed
 
-Status: approved 2026-12-18. Step 1 is done.
+Status: implemented and passed in the lab ([results](results/2026-12-18.md#deltas)).
+Bursts turned out to need combining, which was first listed as an alternative.
 
 ## Problem
 
@@ -96,6 +97,14 @@ only one on a stalled connection should fall that far behind.
 version share one body. Skip gzip below 1 KB, where it does not help. The full
 body is then built only when someone needs it, saving about 16 ms per change.
 
+Combining bursts: a caller is given new versions of a result at least 1s apart.
+A change after a quiet spell goes out at once; those close behind it are joined
+and wait for up to 1s. Versions are times, so the version a caller holds says how
+long to wait, and all watchers stay in step and share encodings. Without this
+each change is a separate round to every watcher. 240 hosts recovering together
+then kept three servers busy for over 30s, worse than full results, which a
+full link had been combining by accident.
+
 `/metrics`: count watch answers by kind (full, delta, unchanged) and their bytes,
 to show whether deltas are really being used.
 
@@ -133,8 +142,6 @@ still send full results. The 42.7s restart time is mostly the 30s warmup.
 - **Stream changes over one open response.** Saves the request per change, but
   needs new handling for slow readers, timeouts and failover. Worth another look
   if CPU proves to be the limit.
-- **Hold answers briefly to combine changes.** Cuts CPU under churn, but delays
-  every change. Also one to keep until CPU is shown to be the limit.
 - **Stronger compression or more servers.** Each raises the limit only in
   proportion, where deltas raise it by a factor of 50 or more.
 
