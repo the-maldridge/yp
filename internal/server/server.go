@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +25,9 @@ type Server struct {
 	log     *slog.Logger
 	// readyAt is when the catalog is taken to be complete.
 	readyAt time.Time
+	// stopping is closed by Stop.
+	stopping chan struct{}
+	stopOnce sync.Once
 
 	answers     api.Answers
 	expirations atomic.Uint64
@@ -36,12 +40,18 @@ func New(cfg *config.Server, log *slog.Logger) *Server {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &Server{Catalog: catalog.New(), cfg: cfg, log: log, readyAt: time.Now()}
+	s := &Server{Catalog: catalog.New(), cfg: cfg, log: log, readyAt: time.Now(), stopping: make(chan struct{})}
 	if cfg.Warmup != nil {
 		s.readyAt = s.readyAt.Add(time.Duration(*cfg.Warmup))
 	}
 	return s
 }
+
+// Stop refuses reads from now on and ends those that are waiting, so that
+// watchers move to another server. Call it before shutting down the listeners,
+// which otherwise wait for every watch while its client hears of no changes.
+// Writes are still accepted.
+func (s *Server) Stop() { s.stopOnce.Do(func() { close(s.stopping) }) }
 
 // Ready reports whether the server has been up long enough for every live
 // agent to have registered. Until then it accepts registrations but refuses
@@ -49,6 +59,12 @@ func New(cfg *config.Server, log *slog.Logger) *Server {
 func (s *Server) Ready() bool { return !time.Now().Before(s.readyAt) }
 
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
+	select {
+	case <-s.stopping:
+		http.Error(w, "stopping", http.StatusServiceUnavailable)
+		return
+	default:
+	}
 	if !s.Ready() {
 		http.Error(w, "warming up", http.StatusServiceUnavailable)
 		return
@@ -88,7 +104,7 @@ func (s *Server) Authorizer() api.Authorizer {
 // Handler returns the full API (reads and agent writes) plus /metrics and /ready.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready, Answers: &s.answers}).Handler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Authorize: s.Authorizer(), Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).Handler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux
@@ -98,7 +114,7 @@ func (s *Server) Handler() http.Handler {
 // plain HTTP listener. It has no write endpoints.
 func (s *Server) PublicHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready, Answers: &s.answers}).ReadHandler())
+	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
 	return mux

@@ -143,6 +143,7 @@ func runServer(ctx context.Context, args []string) error {
 		}
 	case <-ctx.Done():
 	}
+	s.Stop()
 	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for _, sv := range servers {

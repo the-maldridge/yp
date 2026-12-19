@@ -34,6 +34,10 @@ type API struct {
 	// server and keep the result they have; writes are still accepted. Nil
 	// means always ready.
 	Ready func() bool
+	// Stopping, if set, is closed when the server is about to stop. Waiting
+	// reads then end with 503, as do later ones, so that clients move to
+	// another server.
+	Stopping <-chan struct{}
 	// Answers, if set, counts the answers to service queries.
 	Answers *Answers
 
@@ -66,12 +70,45 @@ func (a *API) reads(mux *http.ServeMux) {
 
 func (a *API) whenReady(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if a.stopping() {
+			a.refuseStopping(w)
+			return
+		}
 		if a.Ready != nil && !a.Ready() {
 			httpError(w, http.StatusServiceUnavailable, "server is starting and its catalog is not complete yet")
 			return
 		}
 		h(w, r)
 	}
+}
+
+func (a *API) stopping() bool {
+	select {
+	case <-a.Stopping:
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *API) refuseStopping(w http.ResponseWriter) {
+	httpError(w, http.StatusServiceUnavailable, "server is stopping")
+}
+
+// waitContext returns a context for a read that may wait: it ends after wait,
+// or when the server is stopping.
+func (a *API) waitContext(ctx context.Context, wait time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	if a.Stopping != nil {
+		go func() {
+			select {
+			case <-a.Stopping:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
+	return ctx, cancel
 }
 
 func (a *API) authorize(w http.ResponseWriter, r *http.Request, dc, node string) bool {
@@ -194,13 +231,17 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if have {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, wait)
+		ctx, cancel = a.waitContext(ctx, wait)
 		defer cancel()
 	} else {
 		index = 0
 	}
 	// With no index given this returns at once: no version is 0.
 	res := a.Catalog.Block(ctx, q, index)
+	if a.stopping() {
+		a.refuseStopping(w)
+		return
+	}
 	kind, e := answerFull, (*encoded)(nil)
 	if have && delta && res.Knows(index) {
 		kind = answerDelta
@@ -236,9 +277,13 @@ func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if have {
-		ctx, cancel := context.WithTimeout(r.Context(), wait)
+		ctx, cancel := a.waitContext(r.Context(), wait)
 		defer cancel()
 		a.Catalog.Wait(ctx, index)
+		if a.stopping() {
+			a.refuseStopping(w)
+			return
+		}
 	}
 	idx := a.Catalog.Index()
 	ns := a.Catalog.Nodes(r.URL.Query().Get("dc"))
