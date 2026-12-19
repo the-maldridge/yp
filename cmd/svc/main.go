@@ -132,7 +132,7 @@ func runServer(ctx context.Context, args []string) error {
 		return err
 	}
 	s := server.New(cfg, slog.Default())
-	srv := &http.Server{Addr: cfg.Listen, Handler: s.Handler()}
+	srv := server.DefaultLimits.HTTPServer(cfg.Listen, s.Handler())
 	servers := []*http.Server{srv}
 	var peerTLS *tls.Config
 	if cfg.TLS != nil {
@@ -159,7 +159,7 @@ func runServer(ctx context.Context, args []string) error {
 		go func() { errc <- srv.ListenAndServe() }()
 	}
 	if cfg.PublicListen != "" {
-		pub := &http.Server{Addr: cfg.PublicListen, Handler: s.PublicHandler()}
+		pub := server.DefaultLimits.HTTPServer(cfg.PublicListen, s.PublicHandler())
 		servers = append(servers, pub)
 		go func() { errc <- pub.ListenAndServe() }()
 		slog.Info("public read-only listener", "addr", cfg.PublicListen)
