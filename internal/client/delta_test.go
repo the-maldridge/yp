@@ -55,6 +55,7 @@ func (rec *recorder) serve(c *catalog.Catalog) {
 
 func fleet(n int) *catalog.Catalog {
 	c := catalog.New()
+	c.Spacing = 0 // each change is to arrive on its own
 	for i := range n {
 		c.Upsert(node(fmt.Sprintf("h%02d", i), 1, model.Passing))
 	}

@@ -28,8 +28,18 @@ type entry struct {
 	lastSeen time.Time
 }
 
+// spacing is the default for Catalog.Spacing.
+const spacing = time.Second
+
 // Catalog is safe for concurrent use.
 type Catalog struct {
+	// Spacing is the least time between the versions of a service's result
+	// that Block gives one caller, so that a burst of changes is sent in a few
+	// answers and not one each. A change after a quiet spell is not delayed.
+	// With 8000 watchers, 240 changes at once otherwise kept three servers
+	// busy for 30s and starved heartbeats. Set it before use.
+	Spacing time.Duration
+
 	mu      sync.RWMutex
 	entries map[key]*entry
 	// index starts from the clock, so that a restarted server does not reuse
@@ -45,6 +55,7 @@ type Catalog struct {
 // New returns an empty catalog.
 func New() *Catalog {
 	return &Catalog{
+		Spacing: spacing,
 		entries: make(map[key]*entry),
 		changed: make(chan struct{}),
 		index:   clockVersion(time.Now()),
@@ -380,6 +391,9 @@ func (c *Catalog) Wait(ctx context.Context, after uint64) uint64 {
 // restart (unless the clock was set back). Versions are per server, so callers
 // must compare for inequality and never for order.
 func (c *Catalog) Block(ctx context.Context, q Query, after uint64) Result {
+	if q.Service != "" {
+		c.space(ctx, after)
+	}
 	for {
 		r := c.lookup(q)
 		out := Result{Instances: r.res, Version: r.rev, steps: r.steps}
@@ -394,6 +408,22 @@ func (c *Catalog) Block(ctx context.Context, q Query, after uint64) Result {
 		case <-ctx.Done():
 			return out
 		}
+	}
+}
+
+// space waits until Spacing after the given version was made, which is what a
+// result's version says.
+func (c *Catalog) space(ctx context.Context, version uint64) {
+	d := time.UnixMicro(int64(version)).Add(c.Spacing).Sub(c.now())
+	if d <= 0 {
+		return
+	}
+	// The version is the caller's word, so do not let it ask for longer.
+	t := time.NewTimer(min(d, c.Spacing))
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
 	}
 }
 

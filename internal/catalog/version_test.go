@@ -70,6 +70,35 @@ func TestEmptyCatalogAnswersAtOnce(t *testing.T) {
 	}
 }
 
+// A lone change is answered at once, and a burst in a few answers.
+func TestBurstsAreCombined(t *testing.T) {
+	c := New()
+	c.Spacing = 200 * time.Millisecond
+	q := Query{Service: "web"}
+	c.Upsert(node("first", "dc1", 1, svc("web", model.Passing)))
+	ver := c.Block(t.Context(), q, 0).Version
+	time.Sleep(c.Spacing)
+
+	start := time.Now()
+	go func() {
+		for i := range 100 {
+			c.Upsert(node(fmt.Sprint("h", i), "dc1", 1, svc("web", model.Passing)))
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	answers := 0
+	for n := 0; n < 101; answers++ {
+		r := c.Block(t.Context(), q, ver)
+		if answers == 0 && time.Since(start) > c.Spacing/2 {
+			t.Fatalf("the first change took %v", time.Since(start))
+		}
+		n, ver = len(r.Instances), r.Version
+	}
+	if answers > 4 {
+		t.Fatalf("100 changes in %v took %d answers", time.Since(start), answers)
+	}
+}
+
 // JSON readers such as browsers hold numbers as float64.
 func TestVersionsFitInAFloat64(t *testing.T) {
 	c := New()
