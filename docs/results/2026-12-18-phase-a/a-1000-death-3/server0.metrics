@@ -1,0 +1,13 @@
+# TYPE svc_catalog_index gauge
+svc_catalog_index 1001
+# TYPE svc_catalog_nodes gauge
+svc_catalog_nodes 999
+# TYPE svc_catalog_services gauge
+svc_catalog_services 4995
+# TYPE svc_catalog_dcs gauge
+svc_catalog_dcs 1
+# TYPE svc_lease_expirations_total counter
+svc_lease_expirations_total 1
+# TYPE svc_sweeps_total counter
+svc_sweeps_total 76
+

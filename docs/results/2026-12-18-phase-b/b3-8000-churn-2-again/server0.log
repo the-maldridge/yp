@@ -1,0 +1,9 @@
+2026/12/19 01:32:39 INFO server listening with mTLS addr=192.168.32.10:18500 dc=dc1
+2026/12/19 01:32:39 INFO public read-only listener addr=192.168.32.10:18501
+2026/12/19 01:33:45 http: TLS handshake error from 192.168.32.21:34508: read tcp 192.168.32.10:18500->192.168.32.21:34508: read: connection timed out
+2026/12/19 01:34:07 http: TLS handshake error from 192.168.32.21:49898: read tcp 192.168.32.10:18500->192.168.32.21:49898: read: connection timed out
+2026/12/19 01:34:21 http: TLS handshake error from 192.168.32.16:46016: read tcp 192.168.32.10:18500->192.168.32.16:46016: read: connection timed out
+2026/12/19 01:34:24 WARN lease expired node=dc1/n7p0x00769
+2026/12/19 01:34:32 http: TLS handshake error from 192.168.32.13:44124: read tcp 192.168.32.10:18500->192.168.32.13:44124: read: connection timed out
+2026/12/19 01:34:49 http: TLS handshake error from 192.168.32.13:39002: read tcp 192.168.32.10:18500->192.168.32.13:39002: read: connection timed out
+2026/12/19 01:34:52 WARN lease expired node=dc1/n4p0x00257

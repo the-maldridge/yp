@@ -1,0 +1,4 @@
+import json,glob,sys,os
+for f in sorted(glob.glob(f"../res/{sys.argv[1]}/summary.json"),key=os.path.getmtime):
+    s=json.load(open(f)); g=lambda k,q:(s.get(k) or {}).get(q)
+    H=s["hosts"]; print(f.split("/")[2], f"settle p50={g('settle_ms','p50')} max={g('settle_ms','max')} miss={s['settle_missing']} dec={g('decode_ms','max')} churn p50={g('churn_ms','p50')} p99={g('churn_ms','p99')} max={g('churn_ms','max')} miss={s['churn_missing']} low={s['smallest_result']} | hb err={s['heartbeat_errors']} p99={g('heartbeat_ms','p99')} max={g('heartbeat_ms','max')} werr={s['watch_errors']} expOK={s['only_injected_expired']} nexp={[len(v) for v in s['expired'].values()]} | cpu={max(max(h['peak_cpu_pct']) for h in H.values())}% tx={max(h['peak_tx_MBps'] for h in H.values())} drops={sum(h['listen_drops'] for h in H.values())} retr={sum(h['retrans'] for h in H.values())} exit={set(s['exit_codes'])}")

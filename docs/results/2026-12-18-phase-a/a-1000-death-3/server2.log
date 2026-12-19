@@ -1,0 +1,3 @@
+2026/12/18 23:36:24 INFO server listening with mTLS addr=127.0.0.1:18520 dc=dc1
+2026/12/18 23:36:24 INFO public read-only listener addr=127.0.0.1:18521
+2026/12/18 23:36:59 WARN lease expired node=dc1/n12p0x00000

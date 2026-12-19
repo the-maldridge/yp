@@ -1,0 +1,58 @@
+{
+ "layout": "a",
+ "scenario": "health",
+ "agents": 1000,
+ "flags": [],
+ "kill": 0,
+ "t0": 1797636668.860777,
+ "t1": 1797636738.9890854,
+ "exit_codes": [
+  0
+ ],
+ "processes": 1,
+ "settle_ms": {
+  "n": 1000,
+  "p50": 26.3,
+  "p90": 38.8,
+  "p99": 41.7,
+  "max": 41.9
+ },
+ "settle_missing": 0,
+ "decode_ms": null,
+ "decode_missing": 0,
+ "churn_ms": null,
+ "churn_missing": 0,
+ "smallest_result": 999,
+ "heartbeat_ok": 21003,
+ "heartbeat_errors": 0,
+ "heartbeat_ms": {
+  "n": 21003,
+  "p50": 1.1,
+  "p90": 1.3,
+  "p99": 1.4,
+  "max": 12.0
+ },
+ "watch_errors": 0,
+ "expired": {
+  "0": [],
+  "1": [],
+  "2": []
+ },
+ "hosts": {
+  "node12": {
+   "peak_cpu_pct": [
+    6,
+    6
+   ],
+   "peak_rx_MBps": 0.0,
+   "peak_tx_MBps": 0.0,
+   "tx_MB": 0,
+   "rx_MB": 0,
+   "rx_drop": 0.0,
+   "listen_drops": 0.0,
+   "retrans": 1.0,
+   "min_mem_avail_MB": 78890.0
+  }
+ },
+ "only_injected_expired": true
+}

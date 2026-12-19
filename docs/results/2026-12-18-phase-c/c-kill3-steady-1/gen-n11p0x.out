@@ -1,0 +1,12 @@
+file descriptor limit: 4096
+agents=850 total=8000 servers=3 tls=true lease=30s scenario=steady
+registered 850 agents on 3 servers in 3.387s (0 errors, left to heartbeats)
+all 8000 nodes registered after 3.392s
+READY: 850 watchers hold the full result after 5.308s
+settled on 8000 instances: 850 of 850 watchers
+  time to settle: n=850 p50=1m38.05s p90=1m44.476s p99=1m45.031s max=1m45.118s
+smallest result seen: 8
+heartbeats: ok=11600 errors=21553; failed watch requests=5209
+  heartbeat PUT latency: n=11600 p50=1ms p90=5.915s p99=9.574s max=10.001s
+TLS handshakes since the failure: n=2581 p50=85ms p90=209ms p99=551ms max=1.333s
+lease expirations per server: before=[0 0 0] after=[0 0 0]

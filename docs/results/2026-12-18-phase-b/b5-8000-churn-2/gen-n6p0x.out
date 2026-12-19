@@ -1,0 +1,13 @@
+file descriptor limit: 4096
+agents=570 total=8000 servers=5 tls=true lease=30s scenario=churn
+registered 570 agents on 5 servers in 4.503s (0 errors, left to heartbeats)
+all 8000 nodes registered after 5.853s
+READY: 570 watchers hold the full result after 7.059s
+change to observed, during churn: n=135513 p50=554ms p90=3.96s p99=8.057s max=19.05s
+  not observed before the churn ended: 1287
+settled on 8000 instances: 570 of 570 watchers
+  time to settle: n=570 p50=1.736s p90=4.728s p99=5.175s max=5.185s
+smallest result seen: 7760
+heartbeats: ok=56392 errors=162; failed watch requests=0
+  heartbeat PUT latency: n=56392 p50=18ms p90=173ms p99=1.692s max=10s
+lease expirations per server: before=[0 0 0 0 0] after=[0 0 0 0 0]

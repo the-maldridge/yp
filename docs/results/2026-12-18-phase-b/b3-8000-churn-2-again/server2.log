@@ -1,0 +1,4 @@
+2026/12/19 01:32:39 INFO server listening with mTLS addr=192.168.32.12:18500 dc=dc1
+2026/12/19 01:32:39 INFO public read-only listener addr=192.168.32.12:18501
+2026/12/19 01:33:54 http: TLS handshake error from 192.168.32.17:49986: read tcp 192.168.32.12:18500->192.168.32.17:49986: read: connection timed out
+2026/12/19 01:34:43 http: TLS handshake error from 192.168.32.14:55894: read tcp 192.168.32.12:18500->192.168.32.14:55894: read: connection timed out
