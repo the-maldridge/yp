@@ -76,6 +76,9 @@ current instances. If the result differs from the file, it can check the new one
 it in place in one step, and runs a reload command. If anything goes wrong, the old
 file stays. See [templates](templates.md).
 
+Prometheus can ask the servers directly what to scrape. See
+[Prometheus](prometheus.md).
+
 ## Several datacenters
 
 Agents only ever talk to their own datacenter. Each server also follows one server in

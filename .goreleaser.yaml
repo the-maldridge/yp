@@ -37,6 +37,7 @@ archives:
       - {src: packaging/runit, dst: runit, info: *info}
       - {src: docs/how-it-works.md, dst: docs/how-it-works.md, info: *info}
       - {src: docs/reference.md, dst: docs/reference.md, info: *info}
+      - {src: docs/prometheus.md, dst: docs/prometheus.md, info: *info}
       - {src: docs/templates.md, dst: docs/templates.md, info: *info}
 
 checksum:

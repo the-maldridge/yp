@@ -95,6 +95,7 @@ func (a *API) ReadHandler() http.Handler {
 
 func (a *API) reads(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/services", a.whenReady(a.services))
+	mux.HandleFunc("GET /v1/prometheus", a.whenReady(a.prometheus))
 	mux.HandleFunc("GET /v1/nodes", a.whenReady(a.nodes))
 	mux.HandleFunc("GET /v1/nodes/{dc}/{name}", a.whenReady(a.node))
 	mux.HandleFunc("GET /v1/dcs", a.whenReady(a.dcs))
@@ -234,6 +235,23 @@ type deltaResponse struct {
 	Changed []model.Instance `json:"changed,omitempty"`
 }
 
+// query reads which instances a request asks for. health is the worst to
+// include if it does not say.
+func (a *API) query(r *http.Request, health string) (catalog.Query, error) {
+	v := r.URL.Query()
+	q := catalog.Query{DC: a.dc(r), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
+	if h := v.Get("health"); h != "" {
+		health = h
+	}
+	if health == "any" {
+		q.AnyHealth = true
+		return q, nil
+	}
+	var err error
+	q.MaxHealth, err = model.ParseHealth(health)
+	return q, err
+}
+
 func (a *API) services(w http.ResponseWriter, r *http.Request) {
 	index, wait, have, err := waitParams(r)
 	if err != nil {
@@ -248,18 +266,10 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	q := catalog.Query{DC: a.dc(r), Node: v.Get("node"), Service: v.Get("service"), Tag: v.Get("tag")}
-	switch h := v.Get("health"); h {
-	case "", "passing":
-	case "any":
-		q.AnyHealth = true
-	default:
-		mh, err := model.ParseHealth(h)
-		if err != nil {
-			httpError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		q.MaxHealth = mh
+	q, err := a.query(r, "passing")
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	ctx := r.Context()
 	if have {

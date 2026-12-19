@@ -40,7 +40,8 @@ for the first 30s, until every agent has had time to register. Its web pages are
 
 Servers have `/metrics` on both their ports, and agents on `metrics_listen`.
 `prometheus/alerts.yaml` has alert rules to start from. They expect the scrape jobs to
-be called `svc-server` and `svc-agent`.
+be called `svc-server` and `svc-agent`. `docs/prometheus.md` shows how to set those up,
+and how to have Prometheus find everything else through `svc`.
 
 ## Certificates
 

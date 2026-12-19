@@ -91,6 +91,7 @@ The web page is at <http://127.0.0.1:8500/ui/>. `kill %1 %2 %3` stops it all.
   upgrades.
 - [Reference](docs/reference.md): every setting, command, API call and metric.
 - [Templates](docs/templates.md): writing config files.
+- [Prometheus](docs/prometheus.md): scraping every service, each as its own job.
 
 Design notes and measurements: [sending only changes](docs/delta-watch.md),
 [several datacenters](docs/replication.md), and the results of the

@@ -108,6 +108,7 @@ certificate.
 | | |
 |---|---|
 | `GET /v1/services` | Instances. Filters: `service`, `tag`, `node`, `dc`, `health`. |
+| `GET /v1/prometheus` | Instances as targets for [Prometheus](prometheus.md). Filters as above, but `health` is `any` unless given. |
 | `GET /v1/nodes` | Nodes with their services. Filter: `dc`. |
 | `GET /v1/nodes/{dc}/{name}` | One node, or 404. |
 | `GET /v1/dcs` | Datacenters that have nodes, and how well each peer is followed. |
@@ -118,7 +119,7 @@ certificate.
 | `GET /v1/replica` | Used by servers of other datacenters. |
 
 - `dc` is the server's own unless given; `any` means all.
-- `health` is the worst to include: `passing` (the default), `warning`, `critical` or
+- `health` is the worst to include: `passing` (the default for `services`), `warning`, `critical` or
   `any`.
 - Reads get a 503 while a server is starting or stopping. Try another one.
 
