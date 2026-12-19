@@ -21,6 +21,7 @@ import (
 	"svc/internal/config"
 	"svc/internal/replica"
 	"svc/internal/tlsid"
+	"svc/internal/ui"
 )
 
 // Server is one server process for a datacenter.
@@ -95,15 +96,41 @@ func (s *Server) Stop() { s.stopOnce.Do(func() { close(s.stopping) }) }
 // reads.
 func (s *Server) Ready() bool { return !time.Now().Before(s.readyAt) }
 
-func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
+// unready says why reads are refused, or "" if they are not.
+func (s *Server) unready() string {
 	select {
 	case <-s.stopping:
-		http.Error(w, "stopping", http.StatusServiceUnavailable)
-		return
+		return "stopping"
 	default:
 	}
 	if !s.Ready() {
-		http.Error(w, "warming up", http.StatusServiceUnavailable)
+		return "warming up"
+	}
+	return ""
+}
+
+// ui adds the web pages.
+func (s *Server) ui(mux *http.ServeMux) {
+	u := &ui.UI{Catalog: s.Catalog, DC: s.cfg.DC, Peers: s.peerStatus, Ready: func() string {
+		switch s.unready() {
+		case "":
+			return ""
+		case "stopping":
+			return "This server is stopping. Try another one."
+		}
+		return "This server has just started and its catalog is not complete yet. This page reloads until it is."
+	}}
+	mux.Handle("/ui/", u.Handler())
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		// Relative, for a proxy that adds a prefix.
+		w.Header().Set("Location", "ui/")
+		w.WriteHeader(http.StatusFound)
+	})
+}
+
+func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
+	if why := s.unready(); why != "" {
+		http.Error(w, why, http.StatusServiceUnavailable)
 		return
 	}
 	fmt.Fprintln(w, "ready")
@@ -135,22 +162,25 @@ func (s *Server) Authorizer() api.Authorizer {
 	}
 }
 
-// Handler returns the full API (reads and agent writes) plus /metrics and /ready.
+// Handler returns the full API (reads and agent writes) plus the web pages,
+// /metrics and /ready.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, DC: s.cfg.DC, Peers: s.peerStatus, Authorize: s.Authorizer(), Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).Handler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
+	s.ui(mux)
 	return mux
 }
 
-// PublicHandler returns the read-only API plus /metrics and /ready, for the
-// plain HTTP listener. It has no write endpoints.
+// PublicHandler returns the read-only API plus the web pages, /metrics and
+// /ready, for the plain HTTP listener. It has no write endpoints.
 func (s *Server) PublicHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/v1/", (&api.API{Catalog: s.Catalog, DC: s.cfg.DC, Peers: s.peerStatus, Ready: s.Ready, Stopping: s.stopping, Answers: &s.answers}).ReadHandler())
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /ready", s.ready)
+	s.ui(mux)
 	return mux
 }
 

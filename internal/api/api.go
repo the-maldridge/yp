@@ -1,5 +1,5 @@
-// Package api serves the JSON HTTP API used by agents, peers, Prometheus and
-// the web UI. All of it is plain JSON over HTTP(S); there is no other RPC.
+// Package api serves the JSON HTTP API used by agents, peers and
+// other programs. All of it is plain JSON over HTTP(S); there is no other RPC.
 package api
 
 import (

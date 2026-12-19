@@ -148,7 +148,7 @@ type Server struct {
 	// registration is unauthenticated, which is for development only.
 	TLS      *tlsid.Files `yaml:"tls"`
 	Identity Identity     `yaml:"identity"`
-	// PublicListen, if set, serves the read-only API, Prometheus SD, UI and
+	// PublicListen, if set, serves the read-only API, web pages and
 	// metrics over plain HTTP, with no write endpoints. Put authentication in
 	// front of it where a site requires it.
 	PublicListen string `yaml:"public_listen"`

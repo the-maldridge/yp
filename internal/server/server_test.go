@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -44,3 +45,21 @@ func TestLeaseExpiryEndToEnd(t *testing.T) {
 }
 
 func catalogQuery() catalog.Query { return catalog.Query{Service: "web", AnyHealth: true} }
+
+func TestWebPages(t *testing.T) {
+	s := New(&config.Server{DC: "dc1"}, nil)
+	for name, h := range map[string]http.Handler{"agent": s.Handler(), "public": s.PublicHandler()} {
+		for path, want := range map[string]int{"/": 302, "/ui/": 200, "/ui/nodes": 200, "/nothing": 404} {
+			if c := status(h, "GET", path, ""); c != want {
+				t.Errorf("%s %s: %d", name, path, c)
+			}
+		}
+		if c := status(h, "POST", "/ui/", ""); c != 405 {
+			t.Errorf("%s: POST: %d", name, c)
+		}
+	}
+	s.Stop()
+	if c := status(s.Handler(), "GET", "/ui/", ""); c != 503 {
+		t.Errorf("stopping: %d", c)
+	}
+}
