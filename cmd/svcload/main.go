@@ -30,6 +30,7 @@ import (
 	"net/http/httptrace"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,7 +91,7 @@ func main() {
 	flag.DurationVar(&o.hold, "hold", 70*time.Second, "keep measuring this long after the scenario, to catch leases that expire because renewals were starved")
 	flag.DurationVar(&o.readyWait, "ready-timeout", 3*time.Minute, "fail unless the whole fleet is registered and watching within this")
 	flag.BoolVar(&o.useTLS, "tls", true, "use mTLS (embedded servers always can; external needs -ca-cert/-ca-key)")
-	flag.IntVar(&o.decodeEvery, "decode-every", 0, "have every Nth agent decompress and parse its results, reported separately (0: none, 1: all)")
+	flag.IntVar(&o.decodeEvery, "decode-every", 0, "have every Nth agent decompress and parse its results, reported separately and compared with a server's at the end (0: none, 1: all)")
 	flag.IntVar(&o.registerPar, "register-par", 256, "parallel registrations during setup")
 	flag.StringVar(&o.prefix, "prefix", "h", "node name prefix; must differ between processes sharing a fleet")
 	flag.IntVar(&o.total, "total", 0, "agents in the whole fleet, over all processes (0: just this one's)")
@@ -181,6 +182,7 @@ type agent struct {
 	mu     sync.Mutex
 	node   model.Node
 	events []event
+	list   []model.Instance   // latest result, if decoded
 	cancel context.CancelFunc // stops this agent's heartbeats
 }
 
@@ -306,6 +308,9 @@ func run(o options) error {
 	time.Sleep(time.Until(end))
 
 	res.ExpiredTo = h.expirations(ctx, agents[0])
+	if res.WrongLists, err = h.wrongLists(ctx, agents); err != nil {
+		return err
+	}
 	return h.report(res, agents, want, t0, from)
 }
 
@@ -664,7 +669,35 @@ func (h *harness) registerAll(ctx context.Context, agents []*agent) {
 func (h *harness) watch(ctx context.Context, a *agent) {
 	for r := range a.cl.Watch(ctx, client.Query{Service: "web"}, client.WatchOptions{Decode: a.decode, First: a.i}) {
 		a.saw(r.At, r.Count)
+		if a.decode {
+			a.mu.Lock()
+			a.list = r.Instances
+			a.mu.Unlock()
+		}
 	}
+}
+
+// wrongLists counts the decoding watchers whose list, which they built from
+// deltas, is not what a server gives to a caller that holds nothing.
+func (h *harness) wrongLists(ctx context.Context, agents []*agent) (int, error) {
+	if h.o.decodeEvery == 0 {
+		return 0, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	want, err := agents[0].cl.Services(ctx, h.servers[0], client.Query{Service: "web"}, 0, true)
+	if err != nil {
+		return 0, fmt.Errorf("fetching the list to compare with: %w", err)
+	}
+	wrong := 0
+	for _, a := range agents {
+		a.mu.Lock()
+		if a.decode && !reflect.DeepEqual(a.list, want.Instances) {
+			wrong++
+		}
+		a.mu.Unlock()
+	}
+	return wrong, nil
 }
 
 func (h *harness) beat(ctx context.Context, a *agent) {
@@ -729,6 +762,9 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	if len(decoded) > 0 {
 		printDist("  time to settle, decoding", dec)
 	}
+	if len(decoded) > 0 {
+		fmt.Printf("lists compared with a server's: %d, wrong: %d\n", len(decoded), res.WrongLists)
+	}
 	fmt.Printf("smallest result seen: %d\n", res.Smallest)
 	fmt.Printf("heartbeats: ok=%d errors=%d; failed watch requests=%d\n", res.BeatOK, res.BeatErr, res.WatchErr)
 	printDist("  heartbeat PUT latency", beat)
@@ -741,6 +777,9 @@ func (h *harness) report(res *result, agents []*agent, want int, t0, from time.T
 	}
 	if n := missing + decMissing; n > 0 {
 		return fmt.Errorf("%d watchers did not settle", n)
+	}
+	if res.WrongLists > 0 {
+		return fmt.Errorf("%d watchers hold a wrong list", res.WrongLists)
 	}
 	return nil
 }

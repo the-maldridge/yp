@@ -118,7 +118,7 @@ def main():
     cat = lambda k: [x for r in R for x in (r.get(k) or [])]
     low = [r["smallest_result"] for r in R if r["smallest_result"] >= 0]
     summary.update(processes=len(R), settle_ms=dist(cat("settle_ms")), settle_missing=sum(r["settle_missing"] for r in R),
-        decode_ms=dist(cat("settle_decode_ms")), decode_missing=sum(r["settle_decode_missing"] for r in R),
+        decode_ms=dist(cat("settle_decode_ms")), decode_missing=sum(r["settle_decode_missing"] for r in R), wrong_lists=sum(r.get("wrong_lists", 0) for r in R),
         churn_ms=dist(cat("churn_ms")), churn_missing=sum(r["churn_missing"] for r in R), smallest_result=min(low) if low else None,
         heartbeat_ok=sum(r["heartbeat_ok"] for r in R), heartbeat_errors=sum(r["heartbeat_errors"] for r in R),
         heartbeat_ms=dist(cat("heartbeat_ms")), watch_errors=sum(r["watch_errors"] for r in R),

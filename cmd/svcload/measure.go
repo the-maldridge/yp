@@ -134,6 +134,7 @@ type result struct {
 	Churn         []float64 `json:"churn_ms,omitempty"`
 	ChurnMissing  int       `json:"churn_missing"`
 	Smallest      int       `json:"smallest_result"`
+	WrongLists    int       `json:"wrong_lists"` // decoded lists unlike a server's at the end
 
 	// Stragglers explains the tail: the history of each watcher that took
 	// over 3s, where a count of -1 is the loss of its server.
