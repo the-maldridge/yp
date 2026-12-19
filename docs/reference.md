@@ -1,0 +1,158 @@
+# Reference
+
+Config files are YAML, and an unknown key is an error. Durations are written like `30s`
+or `5m`. Changes to a server's or agent's config need a restart; certificates,
+service files and templates are read again by themselves.
+
+## Server config
+
+| Key | Default | |
+|---|---|---|
+| `dc` | required | This server's datacenter. It cannot be `any`. |
+| `listen` | `:8500` | Address for agents, peers, readers and the web pages. |
+| `public_listen` | none | Address for a second listener over plain HTTP that can only be read. |
+| `tls` | none | `cert`, `key` and `ca`: PEM files. The `ca` signs the agents. Without `tls`, `listen` is plain HTTP and anyone can register. |
+| `identity` | none | How certificates are matched to nodes, with the next two keys. |
+| `identity.strip_suffixes` | none | Endings to remove from the first label of a certificate's name before comparing it with the node: `-mgmt` lets `host1-mgmt.example.net` register `host1`. |
+| `identity.allowed_domains` | any | Domains that agents' certificates must be in. |
+| `default_lease` | `30s` | Lease of nodes that do not set their own. |
+| `sweep_interval` | `1s` | How often leases are checked. |
+| `warmup` | `default_lease` | How long after starting to refuse reads, so that every agent can register first. Raise it if agents use a longer lease. |
+| `tombstone_ttl` | `10m` | How long deletions are remembered, for other datacenters that are catching up. |
+| `state_dir` | required with `peers` | Absolute path for saved copies of other datacenters. |
+| `peer_ttl` | `1h` | How long a datacenter may be unreachable before its nodes are dropped. |
+| `peers` | none | The other datacenters. Each has a `dc`, a list of `servers`, and a `ca` if theirs is another one. |
+
+## Agent config
+
+| Key | Default | |
+|---|---|---|
+| `dc` | required | The host's datacenter, the same as its servers'. |
+| `servers` | required | URLs of **every** server of the datacenter. |
+| `services_dir` | required | Directory of service files. |
+| `node` | the hostname | The node's name. The certificate must name it. |
+| `address` | none | Where the host's services are reached. |
+| `lease` | `30s` | How long servers keep the node without hearing from it. The agent renews at a third of this. |
+| `rescan` | `1m` | How often services and templates are read again, in case a change was missed. |
+| `tls` | none | `cert`, `key` and `ca`. The `ca` signs the servers. Needed for `https` servers. |
+| `templates` | none | Files to write; see below. |
+
+Each of `templates`:
+
+| Key | Default | |
+|---|---|---|
+| `source` | required | The template, as an absolute path. |
+| `dest` | required | The file to write, as an absolute path. Its directory must exist. |
+| `mode` | as it is, or `"0644"` | Permissions, in quotes. |
+| `check` | none | Command that must succeed before a new file is used. `{file}` stands for its name. |
+| `reload` | none | Command to run after a change. |
+| `min_interval` | `5s` | Least time between a write and the next one. |
+
+## Service files
+
+Every `*.yaml` or `*.yml` file in `services_dir` describes one service, or several in a
+list under `services`.
+
+```yaml
+name: web
+port: 8080
+tags: [prod]
+labels: {version: "1.2"}
+check:
+  type: http
+  target: http://localhost:8080/healthz
+```
+
+| Key | Default | |
+|---|---|---|
+| `name` | required | What readers ask for. |
+| `id` | `name` | Must be unique on the host; needed for two of the same service. |
+| `address` | the node's | Where this service is reached. |
+| `port` | none | |
+| `tags` | none | Words that readers can filter by. |
+| `labels` | none | Names and values for readers to use. |
+| `check` | always passing | See below. |
+
+| Key of `check` | Default | |
+|---|---|---|
+| `type` | required | `tcp`: a connection is accepted. `http`: a GET answers 2xx; a redirect is a failure. `exec`: a command exits with 0 for passing, 1 for warning, anything else for critical. |
+| `target` | the service's address and port | `host:port` for `tcp`, a URL for `http`. |
+| `command` | required for `exec` | Program and arguments, as a list. It is not run by a shell. |
+| `interval` | `10s` | Pause between checks. |
+| `timeout` | `5s` | After this the check is critical. |
+| `failures` | `1` | Bad checks in a row before a passing service changes. |
+
+If two files use the same `id`, none of the changes since the last good state are used,
+and the agent logs both names.
+
+## Commands
+
+| | |
+|---|---|
+| `svc server -config FILE` | Run a server. |
+| `svc agent -config FILE` | Run an agent. |
+| `svc query [flags] [SERVICE]` | Print instances of a service, or of all. `-json` is for other programs. |
+| `svc watch [flags] SERVICE` | Print them, and then each change. |
+| `svc render [flags] TEMPLATE` | Print what a template would give, and write nothing. |
+| `svc version` | Print the version. |
+
+`query`, `watch` and `render` take the servers from an agent's config, given by
+`-config` or `$SVC_CONFIG`, or from `-server` and `-ca`. `-h` lists the other flags.
+
+## HTTP API
+
+All answers are JSON. `svc` never changes anything on a GET, and reads need no
+certificate.
+
+| | |
+|---|---|
+| `GET /v1/services` | Instances. Filters: `service`, `tag`, `node`, `dc`, `health`. |
+| `GET /v1/nodes` | Nodes with their services. Filter: `dc`. |
+| `GET /v1/nodes/{dc}/{name}` | One node, or 404. |
+| `GET /v1/dcs` | Datacenters that have nodes, and how well each peer is followed. |
+| `GET /ready` | 200 if the server answers reads, else 503. |
+| `GET /metrics` | Metrics, in the Prometheus format. |
+| `GET /ui/` | Web pages. |
+| `PUT`, `DELETE /v1/agent/node` | Used by agents. |
+| `GET /v1/replica` | Used by servers of other datacenters. |
+
+- `dc` is the server's own unless given; `any` means all.
+- `health` is the worst to include: `passing` (the default), `warning`, `critical` or
+  `any`.
+- Reads get a 503 while a server is starting or stopping. Try another one.
+
+```sh
+curl 'https://svc1.dc1.example.net:8500/v1/services?service=web&health=any'
+```
+
+```json
+{"index":1797714940073591,"instances":[{"node":"host1","dc":"dc1","address":"192.0.2.10",
+ "service":{"name":"web","id":"web","port":8080,"tags":["prod"],"health":"passing"}}]}
+```
+
+An instance's `address` is the service's own if it has one, else the node's. Empty
+fields are left out.
+
+**Waiting for changes.** `services` and `nodes` answer with an `index`. Send it back as
+`index=N`, with `wait=55s` (at most 5m), and the answer comes when the result is no
+longer that one, or when the time is up. An index means something only on the server
+that gave it. After moving to another server, start without one, and compare only for
+equality. Adding `delta=1` to `services` allows an answer with just the changes;
+[sending only changes](delta-watch.md) describes it.
+
+## Metrics
+
+Servers only; the agent has none yet.
+
+| | |
+|---|---|
+| `svc_ready` | 1 if reads are answered. |
+| `svc_catalog_nodes`, `svc_catalog_services`, `svc_catalog_dcs` | What the catalog holds, with copies of other datacenters. |
+| `svc_catalog_index` | Goes up with each change. |
+| `svc_dc_nodes{dc}` | Nodes of each datacenter. |
+| `svc_peer_up{dc}` | 1 if a server there answers. |
+| `svc_peer_age_seconds{dc}` | Time since one did. Over about a minute is a fault. |
+| `svc_peer_dead{dc}` | 1 if its nodes were dropped after `peer_ttl`. |
+| `svc_lease_expirations_total` | Nodes dropped because their agent went quiet. |
+| `svc_sweeps_total` | Rounds of checking leases. |
+| `svc_service_answers_total{kind}`, `svc_service_answer_bytes_total{kind}` | Answers to service queries: full, only the changes, or unchanged. |

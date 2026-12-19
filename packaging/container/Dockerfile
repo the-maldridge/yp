@@ -2,6 +2,7 @@
 FROM scratch
 ARG TARGETPLATFORM
 COPY $TARGETPLATFORM/svc /svc
+COPY LICENSE packaging/THIRD_PARTY_LICENSES /licenses/
 # There is no shell to make the directory with. A new volume takes its owner.
 COPY --chown=65532:65532 packaging/container/state /var/lib/svc
 USER 65532:65532

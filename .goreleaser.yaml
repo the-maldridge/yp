@@ -7,6 +7,7 @@ project_name: svc
 before:
   hooks:
     - go mod verify
+    - sh packaging/licenses.sh
 
 builds:
   - main: ./cmd/svc
@@ -27,10 +28,14 @@ archives:
       group: root
       mtime: "{{ .CommitDate }}"
     files:
+      - {src: LICENSE, dst: LICENSE, info: *info}
+      - {src: packaging/THIRD_PARTY_LICENSES, dst: THIRD_PARTY_LICENSES, info: *info}
       - {src: packaging/README.md, dst: README.md, info: *info}
       - {src: packaging/config, dst: config, info: *info}
       - {src: packaging/systemd, dst: systemd, info: *info}
       - {src: packaging/runit, dst: runit, info: *info}
+      - {src: docs/how-it-works.md, dst: docs/how-it-works.md, info: *info}
+      - {src: docs/reference.md, dst: docs/reference.md, info: *info}
       - {src: docs/templates.md, dst: docs/templates.md, info: *info}
 
 checksum:
@@ -49,8 +54,11 @@ dockers_v2:
     platforms: [linux/amd64, linux/arm64]
     extra_files:
       - packaging/container/state
+      - packaging/THIRD_PARTY_LICENSES
+      - LICENSE
     labels:
       org.opencontainers.image.title: svc
+      org.opencontainers.image.licenses: ISC
       org.opencontainers.image.description: Service discovery server and agent
       org.opencontainers.image.source: https://github.com/the-maldridge/svc
       org.opencontainers.image.version: "{{ .Version }}"
