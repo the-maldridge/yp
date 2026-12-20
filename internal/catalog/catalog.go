@@ -92,7 +92,7 @@ func (c *Catalog) wakeAll() {
 // Upsert stores n if its generation is newer than what is held. It reports
 // whether the catalog changed. A stale or identical-generation push is a no-op.
 // A newer generation with identical content is a lease renewal: it refreshes
-// the node's last-seen time and generation but does not change the index, so
+// the node's last-seen time, generation and lease but does not change the index, so
 // heartbeats do not wake watchers.
 func (c *Catalog) Upsert(n model.Node) (bool, error) {
 	if err := n.Validate(); err != nil {
@@ -111,7 +111,7 @@ func (c *Catalog) Upsert(n model.Node) (bool, error) {
 		}
 		if !e.deleted {
 			if sameContent(e.node, n) {
-				e.node.Generation = n.Generation
+				e.node.Generation, e.node.LeaseMS = n.Generation, n.LeaseMS
 				e.lastSeen = now
 				return false, nil
 			}

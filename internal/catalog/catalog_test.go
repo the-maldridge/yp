@@ -220,3 +220,21 @@ func TestExpireLeases(t *testing.T) {
 		t.Fatal("expired node must come back on a newer generation")
 	}
 }
+
+func TestShorterLeaseAppliesButWakesNobody(t *testing.T) {
+	c := New()
+	now := time.Unix(1000, 0)
+	c.now = func() time.Time { return now }
+	n := node("a", "dc1", 1, svc("web", model.Passing))
+	n.LeaseMS = 60000
+	c.Upsert(n)
+	index := c.Index()
+	n.Generation, n.LeaseMS = 2, 5000
+	if ch, _ := c.Upsert(n); ch || c.Index() != index {
+		t.Fatal("a new lease counts as a change")
+	}
+	now = now.Add(6 * time.Second)
+	if got := c.ExpireLeases(time.Hour); len(got) != 1 {
+		t.Fatalf("the new lease was not used: %v", got)
+	}
+}

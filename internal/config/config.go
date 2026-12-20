@@ -49,6 +49,11 @@ type Agent struct {
 	// Lease is how long servers keep the node without hearing from it.
 	// The agent renews at a third of this interval.
 	Lease Duration `yaml:"lease"`
+	// RestartGrace is how long servers keep the node after its agent has
+	// stopped, so that a restart goes unnoticed. Nil stands for 10s or the
+	// lease, whichever is less; LoadAgent fills it in. With 0 the node goes at
+	// once.
+	RestartGrace *Duration `yaml:"restart_grace"`
 	// Rescan is the periodic service directory rescan interval.
 	Rescan Duration `yaml:"rescan"`
 	// TLS is the agent's client certificate and the CA that signs servers.
@@ -242,7 +247,13 @@ func LoadAgent(path string) (*Agent, error) {
 	if c.Rescan == 0 {
 		c.Rescan = Duration(time.Minute)
 	}
+	if c.RestartGrace == nil {
+		g := min(Duration(10*time.Second), c.Lease)
+		c.RestartGrace = &g
+	}
 	switch {
+	case *c.RestartGrace < 0 || *c.RestartGrace > c.Lease:
+		return nil, fmt.Errorf("%s: restart_grace must be between 0 and the lease", path)
 	case c.DC == "" || c.DC == model.AnyDC:
 		return nil, fmt.Errorf("%s: dc is required and must not be %q", path, model.AnyDC)
 	case c.ServicesDir == "":

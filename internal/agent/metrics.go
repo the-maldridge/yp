@@ -41,6 +41,7 @@ func (a *Agent) MetricsHandler(expiry func() time.Time) http.Handler {
 			failures = append(failures, metrics.Labeled(float64(p.failures), "server", s))
 			p.mu.Unlock()
 		}
+		metrics.Gauge(w, "yp_agent_left", metrics.Sample{Value: metrics.Bool(a.hasLeft())})
 		metrics.Gauge(w, "yp_agent_server_up", up...)
 		metrics.Gauge(w, "yp_agent_server_age_seconds", age...)
 		metrics.Counter(w, "yp_agent_push_failures_total", failures...)

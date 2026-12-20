@@ -50,5 +50,6 @@ func sortedKeys(m map[string]bool) []string {
 // sameContent reports whether two nodes differ only in generation.
 func sameContent(a, b model.Node) bool {
 	a.Generation, b.Generation = 0, 0
+	a.LeaseMS, b.LeaseMS = 0, 0 // of no interest to watchers
 	return reflect.DeepEqual(a, b)
 }

@@ -98,3 +98,28 @@ func TestAgentServerListedTwice(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestRestartGrace(t *testing.T) {
+	for _, c := range []struct {
+		yaml string
+		want time.Duration // negative for an error
+	}{
+		{"", 10 * time.Second},
+		{"lease: 4s\n", 4 * time.Second},
+		{"restart_grace: 0s\n", 0},
+		{"restart_grace: 20s\n", 20 * time.Second},
+		{"restart_grace: 31s\n", -1},
+		{"restart_grace: -1s\n", -1},
+	} {
+		path := filepath.Join(t.TempDir(), "agent.yaml")
+		if err := os.WriteFile(path, []byte("dc: dc1\nservices_dir: /s\nservers: [\"http://a\"]\n"+c.yaml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a, err := LoadAgent(path)
+		if (err != nil) != (c.want < 0) {
+			t.Errorf("%q: %v", c.yaml, err)
+		} else if err == nil && time.Duration(*a.RestartGrace) != c.want {
+			t.Errorf("%q: got %v", c.yaml, time.Duration(*a.RestartGrace))
+		}
+	}
+}

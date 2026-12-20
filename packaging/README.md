@@ -76,5 +76,15 @@ raise the limit to 65536; elsewhere, set it above the number of agents.
 ## Upgrading
 
 Replace the binary and restart. Restart servers one at a time, each once the last one
-answers `/ready`. Agents can be restarted in any order: a host leaves the catalog
-while its agent is down.
+answers `/ready`. Agents can be restarted in any order, or all together: servers keep a
+host for 10s after its agent stops (`restart_grace`).
+
+## Rebooting a host
+
+```sh
+yp leave -config /etc/yp/agent.yaml
+```
+
+This takes the host out of the catalog at once. Give programs a few seconds to hear of it
+before stopping anything. The host is back once its agent has started again, which also
+means that `yp leave` can be undone by restarting the agent.

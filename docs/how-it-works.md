@@ -37,7 +37,10 @@ logs why.
 Each push renews the node's **lease**, 30 seconds unless set otherwise. If the servers
 hear nothing for that long, they drop the node and everything on it.
 
-- An agent that is stopped properly says goodbye, and the node goes at once.
+- An agent that is stopped has its node kept for 10 seconds more. If it was only
+  restarted, nobody notices; if not, the node goes then. `restart_grace` sets the time.
+- `yp leave` takes a host out at once. Use it before a planned reboot or before removing
+  a host, since its services may stop sooner than those 10 seconds.
 - A host that loses power is gone when its lease runs out.
 - A heartbeat that changes nothing wakes no readers.
 
@@ -99,7 +102,8 @@ See [replication](replication.md).
 |---|---|
 | A service fails its check | Readers hear of it, usually within a second of the check. |
 | A host dies | It is dropped when its lease runs out, 30s by default. |
-| An agent is stopped | Its node is dropped at once, though its services may still run. |
+| An agent is restarted or upgraded | Nobody notices, if it is back within `restart_grace`, 10s by default. |
+| An agent is stopped | Its node is dropped after `restart_grace`, though its services may still run. |
 | An agent crashes and is restarted within its lease | Nobody notices. |
 | One server dies | Its readers move to another, and agents keep the others up to date. |
 | A server restarts | It starts empty, and refuses reads for 30s while agents register again. Readers use the others meanwhile. |

@@ -33,6 +33,7 @@ service files and templates are read again by themselves.
 | `node` | the hostname | The node's name. The certificate must name it. |
 | `address` | none | Where the host's services are reached. |
 | `lease` | `30s` | How long servers keep the node without hearing from it. The agent renews at a third of this. |
+| `restart_grace` | `10s`, or the lease if less | How long servers keep the node after its agent has stopped, so that a restart goes unnoticed. With `0` it goes at once. |
 | `rescan` | `1m` | How often services and templates are read again, in case a change was missed. |
 | `tls` | none | `cert`, `key` and `ca`. The `ca` signs the servers. Needed for `https` servers. |
 | `metrics_listen` | none | Address to serve `/metrics` on, over plain HTTP. |
@@ -92,6 +93,7 @@ and the agent logs both names.
 |---|---|
 | `yp server -config FILE` | Run a server. |
 | `yp agent -config FILE` | Run an agent. |
+| `yp leave -config FILE` | Take this host out of the catalog now, until its agent is started again. Only for root and the agent's user. |
 | `yp query [flags] [SERVICE]` | Print instances of a service, or of all. `-json` is for other programs. |
 | `yp watch [flags] SERVICE` | Print them, and then each change. |
 | `yp render [flags] TEMPLATE` | Print what a template would give, and write nothing. |
@@ -157,6 +159,7 @@ Agents, if `metrics_listen` is set:
 
 | | |
 |---|---|
+| `yp_agent_left` | 1 after `yp leave`: the agent runs, but its host is not in the catalog. |
 | `yp_agent_server_up{server}` | 1 if the last push to this server worked. |
 | `yp_agent_server_age_seconds{server}` | Time since one did. At the lease, the server drops the node. |
 | `yp_agent_push_failures_total{server}` | Pushes that failed. |

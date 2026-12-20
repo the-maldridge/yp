@@ -20,6 +20,7 @@ import (
 	"github.com/the-maldridge/yp/internal/agent"
 	"github.com/the-maldridge/yp/internal/client"
 	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/control"
 	"github.com/the-maldridge/yp/internal/server"
 	"github.com/the-maldridge/yp/internal/tlsid"
 )
@@ -57,6 +58,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "yp:", err)
 			os.Exit(1)
 		}
+	case "leave":
+		if err := runLeave(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "yp:", err)
+			os.Exit(1)
+		}
 	case "version":
 		fmt.Println(versionText())
 	default:
@@ -70,6 +76,7 @@ func main() {
 
 func usage() {
 	fmt.Fprint(os.Stderr, `usage: yp agent|server -config FILE
+       yp leave -config FILE
        yp query [flags] [SERVICE]
        yp watch [flags] SERVICE
        yp render [flags] TEMPLATE
@@ -137,7 +144,27 @@ func runAgent(ctx context.Context, args []string) error {
 		defer srv.Close()
 		slog.Info("serving metrics", "addr", ln.Addr().String())
 	}
+	// The agent is of use without this, so carry on if it fails.
+	if l, err := control.Listen(cfg.DC, cfg.Node); err != nil {
+		slog.Warn("yp leave will not work", "err", err)
+	} else {
+		defer l.Close()
+		go control.Serve(l, map[string]func(context.Context) error{"leave": a.Leave})
+	}
 	return a.Run(ctx)
+}
+
+// runLeave has the agent on this host take it out of the catalog.
+func runLeave(args []string) error {
+	cfg, err := config.LoadAgent(configFlag("leave", args))
+	if err != nil {
+		return err
+	}
+	if err := control.Send(cfg.DC, cfg.Node, "leave"); err != nil {
+		return err
+	}
+	fmt.Printf("%s has left %s until its agent is started again\n", cfg.Node, cfg.DC)
+	return nil
 }
 
 func runServer(ctx context.Context, args []string) error {
