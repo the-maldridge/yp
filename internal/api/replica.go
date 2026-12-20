@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"net/http"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // Replica is the answer to GET /v1/replica: the nodes registered with this

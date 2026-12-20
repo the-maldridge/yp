@@ -1,7 +1,10 @@
-# svc
+# yp
 
-`svc` keeps track of which services run where, and which of them are healthy, and
+`yp` keeps track of which services run where, and which of them are healthy, and
 tells the programs that need to know.
+
+The name is a nod to NIS, whose commands also start with `yp`. It is not NIS and has
+nothing in common with it but the idea of looking things up.
 
 An **agent** on every host registers that host's services and checks their health. A
 few **servers** in each datacenter hold the resulting catalog in memory. Programs
@@ -12,7 +15,7 @@ command, an HTTP API and a web page.
 ```
  host                                   servers (three or so)
 ┌────────────────────────────┐         ┌──────────────┐
-│ services.d/web.yaml ─┐     │  push   │   catalog    │◀── svc query, web page, API
+│ services.d/web.yaml ─┐     │  push   │   catalog    │◀── yp query, web page, API
 │ health checks ───────┴▶ agent ──────▶│  in memory   │
 │                          │ │◀────────│              │◀──▶ other datacenters
 │ haproxy.cfg ◀─ template ─┘ │ changes └──────────────┘
@@ -31,8 +34,8 @@ has not been deployed anywhere yet.
 This needs Go and runs everything on one machine, without TLS.
 
 ```sh
-go build ./cmd/svc
-mkdir -p /tmp/svc-try/services.d && cp svc /tmp/svc-try && cd /tmp/svc-try
+go build ./cmd/yp
+mkdir -p /tmp/yp-try/services.d && cp yp /tmp/yp-try && cd /tmp/yp-try
 
 cat > server.yaml <<'EOF'
 dc: dc1
@@ -44,10 +47,10 @@ cat > agent.yaml <<'EOF'
 dc: dc1
 address: 127.0.0.1
 servers: ["http://127.0.0.1:8500"]
-services_dir: /tmp/svc-try/services.d
+services_dir: /tmp/yp-try/services.d
 templates:
-- source: /tmp/svc-try/backends.j2
-  dest: /tmp/svc-try/backends.conf
+- source: /tmp/yp-try/backends.j2
+  dest: /tmp/yp-try/backends.conf
   min_interval: 1s
 EOF
 
@@ -64,14 +67,14 @@ server {{ s.node }} {{ s.address }}:{{ s.service.port }}
 {% endfor %}
 EOF
 
-./svc server -config server.yaml &
-./svc agent -config agent.yaml &
+./yp server -config server.yaml &
+./yp agent -config agent.yaml &
 ```
 
 Nothing listens on port 18080 yet, so `web` is critical and `backends.conf` is empty:
 
 ```sh
-./svc query -config agent.yaml -health any web
+./yp query -config agent.yaml -health any web
 ```
 
 Start something there, and within a few seconds it is passing and in the file:
@@ -100,9 +103,9 @@ tests.
 
 ## Building
 
-`go build ./cmd/svc`, and `go test ./...`. Releases are made with goreleaser;
+`go build ./cmd/yp`, and `go test ./...`. Releases are made with goreleaser;
 `goreleaser release --snapshot --clean` builds one without publishing it.
-`cmd/svcload` is the load generator.
+`cmd/ypload` is the load generator.
 
 ## License
 

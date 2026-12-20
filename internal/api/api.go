@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // MaxWait bounds blocking queries.
@@ -224,7 +224,7 @@ type servicesResponse struct {
 
 // deltaResponse answers a query with ?delta=1 when the server knows how the
 // result differs from the one the caller holds. It is marked by the header
-// X-Svc-Since, and has neither list when nothing changed.
+// X-YP-Since, and has neither list when nothing changed.
 type deltaResponse struct {
 	Index uint64 `json:"index"`
 	// Since is the ?index= the caller gave, which this is the difference from.
@@ -292,12 +292,12 @@ func (a *API) services(w http.ResponseWriter, r *http.Request) {
 			kind = answerUnchanged
 		}
 		e = a.enc.delta(q, &res, index)
-		w.Header().Set("X-Svc-Since", strconv.FormatUint(index, 10))
+		w.Header().Set("X-YP-Since", strconv.FormatUint(index, 10))
 	} else {
 		e = a.enc.full(q, &res)
 	}
-	w.Header().Set("X-Svc-Index", strconv.FormatUint(res.Version, 10))
-	w.Header().Set("X-Svc-Count", strconv.Itoa(len(res.Instances)))
+	w.Header().Set("X-YP-Index", strconv.FormatUint(res.Version, 10))
+	w.Header().Set("X-YP-Count", strconv.Itoa(len(res.Instances)))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Add("Vary", "Accept-Encoding")
 	body := e.plain
@@ -333,7 +333,7 @@ func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
 	if ns == nil {
 		ns = []model.Node{}
 	}
-	w.Header().Set("X-Svc-Index", strconv.FormatUint(idx, 10))
+	w.Header().Set("X-YP-Index", strconv.FormatUint(idx, 10))
 	writeJSON(w, http.StatusOK, map[string]any{"index": idx, "nodes": ns})
 }
 

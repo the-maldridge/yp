@@ -54,7 +54,7 @@ func write(w io.Writer, name, kind string, samples []Sample) {
 	}
 }
 
-// Process writes what is true of any svc process: how near it is to its limit
+// Process writes what is true of any yp process: how near it is to its limit
 // of open files and, unless expiry is nil, how long its certificate is valid.
 func Process(w io.Writer, expiry func() time.Time) {
 	if d, err := os.Open("/proc/self/fd"); err == nil {
@@ -69,6 +69,6 @@ func Process(w io.Writer, expiry func() time.Time) {
 		Gauge(w, "process_max_fds", Sample{Value: float64(l.Cur)})
 	}
 	if expiry != nil {
-		Gauge(w, "svc_certificate_valid_seconds", Sample{Value: time.Until(expiry()).Round(time.Second).Seconds()})
+		Gauge(w, "yp_certificate_valid_seconds", Sample{Value: time.Until(expiry()).Round(time.Second).Seconds()})
 	}
 }

@@ -1,6 +1,6 @@
-# Installing svc
+# Installing yp
 
-`svc` is one static binary that is both the server and the agent. Run three or so
+`yp` is one static binary that is both the server and the agent. Run three or so
 servers in each datacenter, and an agent on every host.
 
 ## From an archive
@@ -8,25 +8,25 @@ servers in each datacenter, and an agent on every host.
 On every machine:
 
 ```sh
-install -m 0755 svc /usr/local/bin/svc
-install -d /etc/svc /etc/svc/services.d
-install -d -m 0750 /etc/svc/tls
+install -m 0755 yp /usr/local/bin/yp
+install -d /etc/yp /etc/yp/services.d
+install -d -m 0750 /etc/yp/tls
 ```
 
-Then copy `config/server.yaml` or `config/agent.yaml` to `/etc/svc/` and edit it.
+Then copy `config/server.yaml` or `config/agent.yaml` to `/etc/yp/` and edit it.
 
-Servers run as the user `svc`, which must be able to read the key:
+Servers run as the user `yp`, which must be able to read the key:
 
 ```sh
-useradd --system --no-create-home --shell /usr/sbin/nologin svc
-chgrp -R svc /etc/svc/tls && chmod 0640 /etc/svc/tls/server.key
+useradd --system --no-create-home --shell /usr/sbin/nologin yp
+chgrp -R yp /etc/yp/tls && chmod 0640 /etc/yp/tls/server.key
 ```
 
 Agents run as root, so that they can write config files from templates and reload
 programs.
 
 **systemd:** copy the unit from `systemd/` to `/etc/systemd/system/`, then
-`systemctl enable --now svc-server` (or `svc-agent`). `svc.sysusers.conf` can make
+`systemctl enable --now yp-server` (or `yp-agent`). `yp.sysusers.conf` can make
 the user instead of `useradd`.
 
 **runit:** copy the directory from `runit/` to `/etc/sv/`, then link it into
@@ -40,8 +40,8 @@ for the first 30s, until every agent has had time to register. Its web pages are
 
 Servers have `/metrics` on both their ports, and agents on `metrics_listen`.
 `prometheus/alerts.yaml` has alert rules to start from. They expect the scrape jobs to
-be called `svc-server` and `svc-agent`. `docs/prometheus.md` shows how to set those up,
-and how to have Prometheus find everything else through `svc`.
+be called `yp-server` and `yp-agent`. `docs/prometheus.md` shows how to set those up,
+and how to have Prometheus find everything else through `yp`.
 
 ## Certificates
 
@@ -58,10 +58,10 @@ The image is `FROM scratch`: it holds the binary and nothing else, and runs as u
 65532, which must be able to read the key.
 
 ```sh
-docker run -d --name svc --restart always --stop-timeout 10 \
+docker run -d --name yp --restart always --stop-timeout 10 \
   --ulimit nofile=65536 -p 8500:8500 \
-  -v /etc/svc:/etc/svc:ro -v svc-state:/var/lib/svc \
-  ghcr.io/the-maldridge/svc:VERSION
+  -v /etc/yp:/etc/yp:ro -v yp-state:/var/lib/yp \
+  ghcr.io/the-maldridge/yp:VERSION
 ```
 
 It suits servers. An agent works in it only for `tcp` and `http` checks and for

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func node(name, dc string, gen uint64, svcs ...model.Service) model.Node {

@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/command"
-	"svc/internal/config"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/command"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 const (
@@ -174,7 +174,7 @@ func (c *Check) runHTTP(ctx context.Context) (model.Health, string) {
 	if err != nil {
 		return model.Critical, err.Error()
 	}
-	req.Header.Set("User-Agent", "svc-agent")
+	req.Header.Set("User-Agent", "yp-agent")
 	resp, err := checkHTTP.Do(req)
 	if err != nil {
 		return model.Critical, err.Error()

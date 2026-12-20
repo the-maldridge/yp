@@ -12,9 +12,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"svc/internal/agent"
-	"svc/internal/config"
-	"svc/internal/server"
+	"github.com/the-maldridge/yp/internal/agent"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/server"
 )
 
 // keys lists the YAML keys of a struct, and of those inside it.
@@ -99,7 +99,7 @@ func TestDocumentation(t *testing.T) {
 	for _, g := range alerts.Groups {
 		for _, r := range g.Rules {
 			rules++
-			used := regexp.MustCompile(`\b(svc|process)_\w+`).FindAllString(r.Expr, -1)
+			used := regexp.MustCompile(`\b(yp|process)_\w+`).FindAllString(r.Expr, -1)
 			series := ""
 			for _, m := range used {
 				if !strings.Contains(exported, "# TYPE "+m+" ") {

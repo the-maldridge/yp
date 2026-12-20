@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"svc/internal/tlsid"
-	"svc/internal/tlsid/devca"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/tlsid/devca"
 )
 
 // CA is a test certificate authority.

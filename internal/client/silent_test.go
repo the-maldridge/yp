@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // silentProxy forwards TCP to a server until silenced. It then swallows

@@ -38,7 +38,7 @@ in every load balancer without anyone asking for them.
 | `dc=dc2` | that one |
 | `dc=any` | all of them |
 
-This holds for the API, `svc query`, `svc watch` and templates. Preferring local
+This holds for the API, `yp query`, `yp watch` and templates. Preferring local
 instances and falling back to remote ones is:
 
 ```jinja
@@ -54,12 +54,12 @@ On servers only:
 
 ```yaml
 dc: dc1
-state_dir: /var/lib/svc       # required with peers
+state_dir: /var/lib/yp       # required with peers
 peer_ttl: 1h                  # default; see "When a site cannot be reached"
 peers:
 - dc: dc2
-  servers: [https://svc1.dc2.example.net:8500, https://svc2.dc2.example.net:8500]
-  ca: /etc/svc/dc2-ca.pem     # default: the CA in tls
+  servers: [https://yp1.dc2.example.net:8500, https://yp2.dc2.example.net:8500]
+  ca: /etc/yp/dc2-ca.pem     # default: the CA in tls
 ```
 
 A separate `ca` lets sites have their own authorities, without a dc2 certificate
@@ -123,7 +123,7 @@ once. They return with the first answer from any of its servers.
 
 Each server reports:
 
-- `svc_peer_up{dc}`, `svc_peer_dead{dc}`, and `svc_peer_age_seconds{dc}`, the time
+- `yp_peer_up{dc}`, `yp_peer_dead{dc}`, and `yp_peer_age_seconds{dc}`, the time
   since the last answer. An age over about a minute is a fault.
 - The same in `GET /v1/dcs`, and log lines when a site is lost, dropped or back.
 

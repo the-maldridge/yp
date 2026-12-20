@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sort"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func cloneService(s model.Service) model.Service {

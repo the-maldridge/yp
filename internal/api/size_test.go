@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // TestResponseSizeAtScale reports the size of the response a watcher of a

@@ -1,4 +1,4 @@
-// Command svcload measures how fast a failure converges across a fleet.
+// Command ypload measures how fast a failure converges across a fleet.
 //
 // It runs many simulated agents, each with its own TLS identity, its own
 // connections, heartbeats and a watch on one service, against embedded
@@ -42,12 +42,12 @@ import (
 	"syscall"
 	"time"
 
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
-	"svc/internal/server"
-	"svc/internal/tlsid"
-	"svc/internal/tlsid/devca"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/server"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/tlsid/devca"
 )
 
 type options struct {
@@ -127,12 +127,12 @@ func main() {
 }
 
 func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "svcload:", err)
+	fmt.Fprintln(os.Stderr, "ypload:", err)
 	os.Exit(1)
 }
 
 func writeCA(dir, serverNames string) error {
-	ca, err := devca.New("svcload test ca")
+	ca, err := devca.New("ypload test ca")
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func writeCA(dir, serverNames string) error {
 		}
 	}
 	if len(dns) == 0 {
-		dns = []string{"svcload-server.dc1.example.net"} // a certificate needs one DNS name
+		dns = []string{"ypload-server.dc1.example.net"} // a certificate needs one DNS name
 	}
 	iss, err := ca.Issue(dns, ips)
 	if err != nil {
@@ -401,9 +401,9 @@ func scrape(ctx context.Context, c *http.Client, server, name string) (int64, er
 func (h *harness) expirations(ctx context.Context, a *agent) []int64 {
 	out := make([]int64, len(h.servers))
 	for i, s := range h.servers {
-		v, err := scrape(ctx, a.cl.HTTP, s, "svc_lease_expirations_total")
+		v, err := scrape(ctx, a.cl.HTTP, s, "yp_lease_expirations_total")
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "svcload:", err)
+			fmt.Fprintln(os.Stderr, "ypload:", err)
 			v = -1
 		}
 		out[i] = v
@@ -417,7 +417,7 @@ func (h *harness) awaitFleet(ctx context.Context, a *agent, deadline time.Time) 
 		var got []int64
 		full := true
 		for _, s := range h.servers {
-			n, err := scrape(ctx, a.cl.HTTP, s, fmt.Sprintf("svc_dc_nodes{dc=%q}", h.o.dc))
+			n, err := scrape(ctx, a.cl.HTTP, s, fmt.Sprintf("yp_dc_nodes{dc=%q}", h.o.dc))
 			if err != nil {
 				n = -1
 			}
@@ -489,7 +489,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	case err == nil && resp.StatusCode == http.StatusOK:
 		// The client reports a result only if it differs from the last, so
 		// an unchanged one after an outage has to be noted here.
-		if n, cerr := strconv.Atoi(resp.Header.Get("X-Svc-Count")); cerr == nil && t.lost.Swap(false) {
+		if n, cerr := strconv.Atoi(resp.Header.Get("X-YP-Count")); cerr == nil && t.lost.Swap(false) {
 			t.a.saw(time.Now(), n)
 		}
 	case r.Context().Err() == nil:
@@ -532,13 +532,13 @@ func (h *harness) setupServers(ctx context.Context) error {
 		return nil
 	}
 	if o.useTLS {
-		ca, err := devca.New("svcload ca")
+		ca, err := devca.New("ypload ca")
 		if err != nil {
 			return err
 		}
 		h.setCA(ca)
 	}
-	dir, err := os.MkdirTemp("", "svcload")
+	dir, err := os.MkdirTemp("", "ypload")
 	if err != nil {
 		return err
 	}

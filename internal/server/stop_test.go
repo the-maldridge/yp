@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // A server that is stopped in good order must not hold on to its watchers.

@@ -14,8 +14,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"svc/internal/model"
-	"svc/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/tlsid"
 )
 
 // Duration is a YAML-friendly time.Duration ("30s").
@@ -35,7 +35,7 @@ func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// Agent is the configuration of `svc agent`.
+// Agent is the configuration of `yp agent`.
 type Agent struct {
 	// Node defaults to the OS hostname.
 	Node string `yaml:"node"`
@@ -131,7 +131,7 @@ type Identity struct {
 	AllowedDomains []string `yaml:"allowed_domains"`
 }
 
-// Server is the configuration of `svc server`.
+// Server is the configuration of `yp server`.
 type Server struct {
 	DC     string `yaml:"dc"`
 	Listen string `yaml:"listen"`

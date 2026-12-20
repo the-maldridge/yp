@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/catalog"
-	"svc/internal/config"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func TestLeaseExpiryEndToEnd(t *testing.T) {
@@ -39,7 +39,7 @@ func TestLeaseExpiryEndToEnd(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
-	if !strings.Contains(rec.Body.String(), "svc_lease_expirations_total 1") {
+	if !strings.Contains(rec.Body.String(), "yp_lease_expirations_total 1") {
 		t.Fatalf("metrics:\n%s", rec.Body)
 	}
 }
@@ -68,7 +68,7 @@ func TestMetricsCountDatacentersWithoutNodes(t *testing.T) {
 	s := New(&config.Server{DC: "dc1", Peers: []config.Peer{{DC: "dc2"}}}, nil)
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
-	for _, want := range []string{`svc_dc_nodes{dc="dc1"} 0`, `svc_dc_nodes{dc="dc2"} 0`, "svc_catalog_dcs 0"} {
+	for _, want := range []string{`yp_dc_nodes{dc="dc1"} 0`, `yp_dc_nodes{dc="dc2"} 0`, "yp_catalog_dcs 0"} {
 		if !strings.Contains(rec.Body.String(), "\n"+want+"\n") {
 			t.Errorf("no %s in\n%s", want, rec.Body)
 		}

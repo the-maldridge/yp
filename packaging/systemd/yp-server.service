@@ -1,17 +1,17 @@
 [Unit]
-Description=svc service discovery server
+Description=yp service discovery server
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
 Type=exec
-ExecStart=/usr/local/bin/svc server -config /etc/svc/server.yaml
+ExecStart=/usr/local/bin/yp server -config /etc/yp/server.yaml
 Restart=always
 RestartSec=2
-User=svc
-Group=svc
-StateDirectory=svc
+User=yp
+Group=yp
+StateDirectory=yp
 StateDirectoryMode=0750
 # One connection for each agent in the datacenter.
 LimitNOFILE=65536

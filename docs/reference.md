@@ -90,19 +90,19 @@ and the agent logs both names.
 
 | | |
 |---|---|
-| `svc server -config FILE` | Run a server. |
-| `svc agent -config FILE` | Run an agent. |
-| `svc query [flags] [SERVICE]` | Print instances of a service, or of all. `-json` is for other programs. |
-| `svc watch [flags] SERVICE` | Print them, and then each change. |
-| `svc render [flags] TEMPLATE` | Print what a template would give, and write nothing. |
-| `svc version` | Print the version. |
+| `yp server -config FILE` | Run a server. |
+| `yp agent -config FILE` | Run an agent. |
+| `yp query [flags] [SERVICE]` | Print instances of a service, or of all. `-json` is for other programs. |
+| `yp watch [flags] SERVICE` | Print them, and then each change. |
+| `yp render [flags] TEMPLATE` | Print what a template would give, and write nothing. |
+| `yp version` | Print the version. |
 
 `query`, `watch` and `render` take the servers from an agent's config, given by
-`-config` or `$SVC_CONFIG`, or from `-server` and `-ca`. `-h` lists the other flags.
+`-config` or `$YP_CONFIG`, or from `-server` and `-ca`. `-h` lists the other flags.
 
 ## HTTP API
 
-All answers are JSON. `svc` never changes anything on a GET, and reads need no
+All answers are JSON. `yp` never changes anything on a GET, and reads need no
 certificate.
 
 | | |
@@ -124,7 +124,7 @@ certificate.
 - Reads get a 503 while a server is starting or stopping. Try another one.
 
 ```sh
-curl 'https://svc1.dc1.example.net:8500/v1/services?service=web&health=any'
+curl 'https://yp1.dc1.example.net:8500/v1/services?service=web&health=any'
 ```
 
 ```json
@@ -150,34 +150,34 @@ Servers and agents:
 
 | | |
 |---|---|
-| `svc_certificate_valid_seconds` | Time until the certificate in use expires. Negative once it has. |
+| `yp_certificate_valid_seconds` | Time until the certificate in use expires. Negative once it has. |
 | `process_open_fds`, `process_max_fds` | Open files and their limit. A server needs one for each agent. |
 
 Agents, if `metrics_listen` is set:
 
 | | |
 |---|---|
-| `svc_agent_server_up{server}` | 1 if the last push to this server worked. |
-| `svc_agent_server_age_seconds{server}` | Time since one did. At the lease, the server drops the node. |
-| `svc_agent_push_failures_total{server}` | Pushes that failed. |
-| `svc_agent_service_health{service,id}` | 0 for passing, 1 for warning, 2 for critical. |
-| `svc_agent_service_file_errors` | Service files that cannot be used as they are. |
-| `svc_agent_template_ok{dest}` | 1 if the file is as its template now gives it. |
-| `svc_agent_template_reload_pending{dest}` | 1 if the file changed and the reload has not worked since. |
-| `svc_agent_template_writes_total{dest}` | Times the file was changed. |
-| `svc_agent_template_failures_total{dest}` | Failed renders, checks and reloads. |
+| `yp_agent_server_up{server}` | 1 if the last push to this server worked. |
+| `yp_agent_server_age_seconds{server}` | Time since one did. At the lease, the server drops the node. |
+| `yp_agent_push_failures_total{server}` | Pushes that failed. |
+| `yp_agent_service_health{service,id}` | 0 for passing, 1 for warning, 2 for critical. |
+| `yp_agent_service_file_errors` | Service files that cannot be used as they are. |
+| `yp_agent_template_ok{dest}` | 1 if the file is as its template now gives it. |
+| `yp_agent_template_reload_pending{dest}` | 1 if the file changed and the reload has not worked since. |
+| `yp_agent_template_writes_total{dest}` | Times the file was changed. |
+| `yp_agent_template_failures_total{dest}` | Failed renders, checks and reloads. |
 
 Servers:
 
 | | |
 |---|---|
-| `svc_ready` | 1 if reads are answered. |
-| `svc_catalog_nodes`, `svc_catalog_services`, `svc_catalog_dcs` | What the catalog holds, with copies of other datacenters. |
-| `svc_catalog_index` | Goes up with each change. |
-| `svc_dc_nodes{dc}` | Nodes of each datacenter: 0 if it has none. |
-| `svc_peer_up{dc}` | 1 if a server there answers. |
-| `svc_peer_age_seconds{dc}` | Time since one did. Over about a minute is a fault. |
-| `svc_peer_dead{dc}` | 1 if its nodes were dropped after `peer_ttl`. |
-| `svc_lease_expirations_total` | Nodes dropped because their agent went quiet. |
-| `svc_sweeps_total` | Rounds of checking leases. |
-| `svc_service_answers_total{kind}`, `svc_service_answer_bytes_total{kind}` | Answers to service queries: full, only the changes, or unchanged. |
+| `yp_ready` | 1 if reads are answered. |
+| `yp_catalog_nodes`, `yp_catalog_services`, `yp_catalog_dcs` | What the catalog holds, with copies of other datacenters. |
+| `yp_catalog_index` | Goes up with each change. |
+| `yp_dc_nodes{dc}` | Nodes of each datacenter: 0 if it has none. |
+| `yp_peer_up{dc}` | 1 if a server there answers. |
+| `yp_peer_age_seconds{dc}` | Time since one did. Over about a minute is a fault. |
+| `yp_peer_dead{dc}` | 1 if its nodes were dropped after `peer_ttl`. |
+| `yp_lease_expirations_total` | Nodes dropped because their agent went quiet. |
+| `yp_sweeps_total` | Rounds of checking leases. |
+| `yp_service_answers_total{kind}`, `yp_service_answer_bytes_total{kind}` | Answers to service queries: full, only the changes, or unchanged. |

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/config"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/config"
 )
 
 func TestMetricsFollowWhatHappens(t *testing.T) {
@@ -52,14 +52,14 @@ func TestMetricsFollowWhatHappens(t *testing.T) {
 	go func() { a.Run(ctx); close(done) }()
 	defer func() { cancel(); <-done }()
 
-	up := `svc_agent_server_up{server="` + flaky.URL + `"} `
+	up := `yp_agent_server_up{server="` + flaky.URL + `"} `
 	has(up + "1")
-	has(`svc_agent_server_up{server="` + gone + `"} 0`)
-	has(`svc_agent_service_health{service="web",id="web-1"} 0`)
-	has("svc_agent_service_file_errors 0")
-	has(`svc_agent_template_ok{dest="` + out + `"} 1`)
-	has(`svc_agent_template_writes_total{dest="` + out + `"} 1`)
-	if strings.Contains(scrape(), `svc_agent_push_failures_total{server="`+gone+`"} 0`) {
+	has(`yp_agent_server_up{server="` + gone + `"} 0`)
+	has(`yp_agent_service_health{service="web",id="web-1"} 0`)
+	has("yp_agent_service_file_errors 0")
+	has(`yp_agent_template_ok{dest="` + out + `"} 1`)
+	has(`yp_agent_template_writes_total{dest="` + out + `"} 1`)
+	if strings.Contains(scrape(), `yp_agent_push_failures_total{server="`+gone+`"} 0`) {
 		t.Error("failed pushes are not counted")
 	}
 
@@ -68,11 +68,11 @@ func TestMetricsFollowWhatHappens(t *testing.T) {
 	down.Store(false)
 	has(up + "1")
 	write(t, files, "sick", "")
-	has(`svc_agent_service_health{service="web",id="web-1"} 2`)
+	has(`yp_agent_service_health{service="web",id="web-1"} 2`)
 	write(t, dir, "bad.yaml", "prot: 1\n")
-	has("svc_agent_service_file_errors 1")
+	has("yp_agent_service_file_errors 1")
 	os.Remove(filepath.Join(dir, "bad.yaml"))
-	has("svc_agent_service_file_errors 0")
+	has("yp_agent_service_file_errors 0")
 	write(t, files, "in.j2", "{{ nosuch }}")
-	has(`svc_agent_template_ok{dest="` + out + `"} 0`)
+	has(`yp_agent_template_ok{dest="` + out + `"} 0`)
 }

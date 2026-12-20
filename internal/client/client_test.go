@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func newServer(t *testing.T) (*catalog.Catalog, *httptest.Server) {

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func TestPrometheusTargets(t *testing.T) {
@@ -73,9 +73,9 @@ func TestPrometheusTargets(t *testing.T) {
 	var groups []targetGroup
 	json.Unmarshal([]byte(body), &groups)
 	want := map[string]string{
-		"__meta_svc_service": "web", "__meta_svc_id": "web-1", "__meta_svc_node": "a", "__meta_svc_dc": "dc1",
-		"__meta_svc_health": "critical", "__meta_svc_tags": ",metrics,prod,",
-		"__meta_svc_label_a_b": "exact", "__meta_svc_label__": "x",
+		"__meta_yp_service": "web", "__meta_yp_id": "web-1", "__meta_yp_node": "a", "__meta_yp_dc": "dc1",
+		"__meta_yp_health": "critical", "__meta_yp_tags": ",metrics,prod,",
+		"__meta_yp_label_a_b": "exact", "__meta_yp_label__": "x",
 	}
 	if !reflect.DeepEqual(groups[0].Labels, want) {
 		t.Errorf("labels: %v", groups[0].Labels)

@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // serviceIndex maps a service name to the nodes that run it, and tracks a

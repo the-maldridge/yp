@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func addWeb(t *testing.T, c *catalog.Catalog, name string, gen uint64, h model.Health) {
@@ -35,14 +35,14 @@ func TestDeltaAnswers(t *testing.T) {
 		return r, m
 	}
 	r, m := get("&delta=1")
-	first := r.Header.Get("X-Svc-Index")
-	if r.Header.Get("X-Svc-Since") != "" || len(m["instances"].([]any)) != 10 {
+	first := r.Header.Get("X-YP-Index")
+	if r.Header.Get("X-YP-Since") != "" || len(m["instances"].([]any)) != 10 {
 		t.Fatalf("a caller holding nothing needs the full result: %v %v", r.Header, m)
 	}
 
 	// Unchanged: neither list, and no instances.
 	r, m = get("&delta=1&wait=10ms&index=" + first)
-	if r.Header.Get("X-Svc-Since") != first || r.Header.Get("X-Svc-Index") != first || len(m) != 2 {
+	if r.Header.Get("X-YP-Since") != first || r.Header.Get("X-YP-Index") != first || len(m) != 2 {
 		t.Fatalf("unchanged: %v %v", r.Header, m)
 	}
 
@@ -52,7 +52,7 @@ func TestDeltaAnswers(t *testing.T) {
 	addWeb(t, a.Catalog, "new", 1, model.Passing)
 	r, m = get("&delta=1&index=" + first)
 	removed, changed := m["removed"].([]any), m["changed"].([]any)
-	if r.Header.Get("X-Svc-Since") != first || r.Header.Get("X-Svc-Count") != "10" ||
+	if r.Header.Get("X-YP-Since") != first || r.Header.Get("X-YP-Count") != "10" ||
 		len(removed) != 1 || removed[0].(map[string]any)["node"] != "h3" ||
 		len(changed) != 1 || changed[0].(map[string]any)["node"] != "new" || m["instances"] != nil {
 		t.Fatalf("delta: %v %v", r.Header, m)
@@ -61,11 +61,11 @@ func TestDeltaAnswers(t *testing.T) {
 	// Full results for a version the server does not know, for a caller that
 	// did not ask for a delta, and for a query that names no service.
 	for _, q := range []string{"&delta=1&index=12345", "&index=" + first, "&delta=0&index=" + first} {
-		if r, m = get(q); r.Header.Get("X-Svc-Since") != "" || len(m["instances"].([]any)) != 10 {
+		if r, m = get(q); r.Header.Get("X-YP-Since") != "" || len(m["instances"].([]any)) != 10 {
 			t.Fatalf("%s: %v %v", q, r.Header, m)
 		}
 	}
-	if r, m := do(t, "GET", s.URL+"/v1/services?delta=1&index=1", ""); r.Header.Get("X-Svc-Since") != "" || m["instances"] == nil {
+	if r, m := do(t, "GET", s.URL+"/v1/services?delta=1&index=1", ""); r.Header.Get("X-YP-Since") != "" || m["instances"] == nil {
 		t.Fatalf("no service: %v %v", r.Header, m)
 	}
 	if r, _ := do(t, "GET", s.URL+"/v1/services?service=web&delta=maybe", ""); r.StatusCode != 400 {

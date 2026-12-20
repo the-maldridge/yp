@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the licences of Go and of every library in the svc binary to
+# Writes the licences of Go and of every library in the yp binary to
 # packaging/THIRD_PARTY_LICENSES, which has to go wherever the binary does.
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,9 +14,9 @@ add() { # name, directory
 	done
 	[ -n "$found" ] || { echo "no licence found for $1" >&2; return 1; }
 }
-mods=$(GOOS=linux go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/svc | sort -u)
+mods=$(GOOS=linux go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/yp | sort -u)
 {
-	echo "The svc binary contains the following software."
+	echo "The yp binary contains the following software."
 	goroot=$(go env GOROOT)
 	[ -f "$goroot/LICENSE" ] || goroot=/usr/share/licenses/go # some distributions move it
 	add "Go" "$goroot"

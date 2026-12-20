@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/model"
-	"svc/internal/tlsid"
-	"svc/internal/tlsid/tlstest"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/tlsid/tlstest"
 )
 
 // buffer is a bytes.Buffer that can be read while it is written.
@@ -113,7 +113,7 @@ func TestQueryFailures(t *testing.T) {
 	if out, _, err := query(t, "-json", "-server", gone.URL+","+url, "web"); err != nil || !strings.Contains(out, `"a"`) {
 		t.Fatalf("did not go on to the second server: %q %v", out, err)
 	}
-	t.Setenv("SVC_CONFIG", "")
+	t.Setenv("YP_CONFIG", "")
 	for want, args := range map[string]string{
 		"refused":          "-json -server " + gone.URL + " web",
 		"no servers":       "-json web",
@@ -146,7 +146,7 @@ func TestQueryWithTheAgentsConfig(t *testing.T) {
 	os.WriteFile(path, fmt.Appendf(nil, "dc: dc1\nservices_dir: /x\nservers: [%q]\ntls: {cert: %q, key: %q, ca: %q}\n",
 		ts.URL, files.Cert, files.Key, files.CA), 0o600)
 
-	t.Setenv("SVC_CONFIG", path)
+	t.Setenv("YP_CONFIG", path)
 	if out, _, err := query(t, "-json", "web"); err != nil || !strings.Contains(out, `"a"`) {
 		t.Fatalf("%q %v", out, err)
 	}

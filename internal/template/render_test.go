@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/client"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // knownDifferences from Python's Jinja2. If an upgrade of gonja changes one,

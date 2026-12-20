@@ -1,15 +1,15 @@
-# How svc works
+# How yp works
 
 ## The parts
 
-Everything is one program, `svc`.
+Everything is one program, `yp`.
 
-- **The agent** (`svc agent`) runs on every host. It reads which services the host
+- **The agent** (`yp agent`) runs on every host. It reads which services the host
   offers from YAML files, checks their health, and registers them with the servers. It
   also writes config files from templates for the programs on that host.
-- **The servers** (`svc server`) hold the catalog: every node, its services and their
+- **The servers** (`yp server`) hold the catalog: every node, its services and their
   health. Run about three in each datacenter. They keep it in memory only.
-- **Readers** are the agents' templates, `svc query` and `svc watch`, the web page,
+- **Readers** are the agents' templates, `yp query` and `yp watch`, the web page,
   and anything that uses the HTTP API.
 
 Some words used throughout:
@@ -109,7 +109,7 @@ See [replication](replication.md).
 | A template has a mistake | The old file stays, and the agent logs the error. |
 
 The common idea is that a reader keeps the last good answer rather than acting on a
-missing one. A short outage of `svc` is therefore not an outage of what uses it. The
+missing one. A short outage of `yp` is therefore not an outage of what uses it. The
 cost is that an answer can be out of date, so clients must still cope with an instance
 that does not respond.
 

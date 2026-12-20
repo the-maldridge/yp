@@ -1,4 +1,4 @@
 #!/bin/sh
 exec 2>&1
 # As root, to write config files from templates and reload programs.
-exec /usr/local/bin/svc agent -config /etc/svc/agent.yaml
+exec /usr/local/bin/yp agent -config /etc/yp/agent.yaml

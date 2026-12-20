@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	svcclient "svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
-	"svc/internal/template"
+	ypclient "github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/template"
 )
 
 // Agent pushes this host's registrations to every server in its DC.
@@ -54,7 +54,7 @@ func New(cfg *config.Agent, client *http.Client, log *slog.Logger) *Agent {
 	a.checks = newChecker(cfg.Address, log, a.Poke)
 	if len(cfg.Templates) > 0 {
 		// The same connections, but without the timeout, which would end watches.
-		watch := svcclient.New(&http.Client{Transport: client.Transport}, cfg.Servers...)
+		watch := ypclient.New(&http.Client{Transport: client.Transport}, cfg.Servers...)
 		a.templates = template.New(template.Node{Name: cfg.Node, DC: cfg.DC, Address: cfg.Address},
 			cfg.Templates, watch, time.Duration(cfg.Rescan), log)
 	}

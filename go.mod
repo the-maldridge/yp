@@ -1,4 +1,4 @@
-module svc
+module github.com/the-maldridge/yp
 
 go 1.27.1
 

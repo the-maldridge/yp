@@ -3,7 +3,7 @@ package catalog
 import (
 	"context"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // Feed is what another datacenter needs to bring its copy of this server's own

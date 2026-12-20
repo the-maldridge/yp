@@ -20,7 +20,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"go.yaml.in/yaml/v3"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // ServiceDef is one entry in a service file. The datacenter and host are never

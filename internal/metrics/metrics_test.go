@@ -20,7 +20,7 @@ func TestFormat(t *testing.T) {
 func TestProcess(t *testing.T) {
 	var b bytes.Buffer
 	Process(&b, func() time.Time { return time.Now().Add(-time.Hour) })
-	for _, want := range []string{"\nprocess_open_fds ", "\nprocess_max_fds ", "\nsvc_certificate_valid_seconds -3600\n"} {
+	for _, want := range []string{"\nprocess_open_fds ", "\nprocess_max_fds ", "\nyp_certificate_valid_seconds -3600\n"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("no %q in\n%s", want, &b)
 		}

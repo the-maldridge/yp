@@ -21,11 +21,11 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 const (

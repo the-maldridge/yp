@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // mustChange fails unless a watcher holding version after is answered at once.

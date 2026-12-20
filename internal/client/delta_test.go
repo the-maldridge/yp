@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // recorder serves an API that can be replaced, and counts the kinds of answer.
@@ -33,7 +33,7 @@ func (w tamper) Write(b []byte) (int, error) {
 	if w.rec.answer != nil {
 		w.rec.answer(w.Header())
 	}
-	if w.Header().Get("X-Svc-Since") != "" {
+	if w.Header().Get("X-YP-Since") != "" {
 		w.rec.deltas.Add(1)
 	} else {
 		w.rec.fulls.Add(1)
@@ -142,10 +142,10 @@ func TestWatchAcrossAnUnseenRestart(t *testing.T) {
 }
 
 func TestWatchRefusesADeltaThatDoesNotFit(t *testing.T) {
-	for _, header := range []string{"X-Svc-Since", "X-Svc-Count"} {
+	for _, header := range []string{"X-YP-Since", "X-YP-Count"} {
 		t.Run(header, func(t *testing.T) {
 			rec := &recorder{answer: func(h http.Header) {
-				if h.Get("X-Svc-Since") != "" {
+				if h.Get("X-YP-Since") != "" {
 					h.Set(header, "7")
 				}
 			}}

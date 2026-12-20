@@ -48,11 +48,11 @@ jobs:
           args: release --snapshot --clean
       - name: The binaries are static
         run: |
-          for f in dist/svc_linux_*/svc; do
+          for f in dist/yp_linux_*/yp; do
             file "$f"
             file "$f" | grep -q 'statically linked'
           done
       - name: The image runs
         run: |
-          image=$(docker images --format '{{.Repository}}:{{.Tag}}' ghcr.io/the-maldridge/svc | grep -- '-amd64$')
+          image=$(docker images --format '{{.Repository}}:{{.Tag}}' ghcr.io/the-maldridge/yp | grep -- '-amd64$')
           docker run --rm "$image" version

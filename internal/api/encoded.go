@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"sync"
 
-	"svc/internal/catalog"
+	"github.com/the-maldridge/yp/internal/catalog"
 )
 
 // maxEncoded bounds the encoded-response cache; it is wiped when exceeded.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"svc/internal/agent"
-	"svc/internal/config"
+	"github.com/the-maldridge/yp/internal/agent"
+	"github.com/the-maldridge/yp/internal/config"
 )
 
 // uncomment turns on the settings that an example shows commented out. Prose
@@ -58,11 +58,11 @@ func TestPackagedExamples(t *testing.T) {
 func TestVersion(t *testing.T) {
 	defer func(v string) { version = v }(version)
 	version = "1.2.3"
-	if v := versionText(); !strings.HasPrefix(v, "svc 1.2.3 (go1.") {
+	if v := versionText(); !strings.HasPrefix(v, "yp 1.2.3 (go1.") {
 		t.Fatal(v)
 	}
 	version = ""
-	if v := versionText(); strings.HasPrefix(v, "svc  ") {
+	if v := versionText(); strings.HasPrefix(v, "yp  ") {
 		t.Fatal(v)
 	}
 }

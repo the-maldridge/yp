@@ -12,7 +12,7 @@ to a template itself are noticed within `rescan` (1m by default).
 
 ```yaml
 templates:
-- source: /etc/svc/templates/haproxy.cfg.j2
+- source: /etc/yp/templates/haproxy.cfg.j2
   dest: /etc/haproxy/haproxy.cfg
   mode: "0644"                          # default: as it is, or 0644 if new
   check: [haproxy, -c, -f, "{file}"]    # optional; run on the new file first
@@ -23,7 +23,7 @@ templates:
 The agent needs permission to write in the destination's directory and to run the
 commands. They are run directly, not by a shell.
 
-`svc render -config /etc/svc/agent.yaml FILE` prints what a template would produce
+`yp render -config /etc/yp/agent.yaml FILE` prints what a template would produce
 now, without writing anything. Use it to try a template before deploying it.
 
 ## What a template can use
@@ -36,7 +36,7 @@ backend web
 ```
 
 - `service(name, tag=, dc=, node=, health="passing")`: a list of instances in a
-  stable order, in the form `svc query -json` prints. Fields that JSON leaves out
+  stable order, in the form `yp query -json` prints. Fields that JSON leaves out
   when empty are always there: `tags` is `[]` and `labels` is `{}`.
   Without `dc` these are the instances of the agent's own datacenter;
   `dc="any"` gives those of all. To use other sites only when there is nothing

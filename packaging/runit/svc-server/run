@@ -1,6 +1,0 @@
-#!/bin/sh
-exec 2>&1
-# One connection for each agent in the datacenter.
-ulimit -n 65536
-install -d -m 0750 -o svc -g svc /var/lib/svc
-exec chpst -u svc:svc /usr/local/bin/svc server -config /etc/svc/server.yaml

@@ -16,13 +16,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/config"
-	"svc/internal/metrics"
-	"svc/internal/replica"
-	"svc/internal/tlsid"
-	"svc/internal/ui"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/metrics"
+	"github.com/the-maldridge/yp/internal/replica"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/ui"
 )
 
 // Server is one server process for a datacenter.
@@ -228,28 +228,28 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 		ready = 1
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	fmt.Fprintf(w, "# TYPE svc_ready gauge\nsvc_ready %d\n", ready)
-	fmt.Fprintf(w, "# TYPE svc_catalog_index gauge\nsvc_catalog_index %d\n", st.Index)
-	fmt.Fprintf(w, "# TYPE svc_catalog_nodes gauge\nsvc_catalog_nodes %d\n", st.Nodes)
-	fmt.Fprintf(w, "# TYPE svc_catalog_services gauge\nsvc_catalog_services %d\n", st.Services)
-	fmt.Fprintf(w, "# TYPE svc_catalog_dcs gauge\nsvc_catalog_dcs %d\n", len(st.DCs))
+	fmt.Fprintf(w, "# TYPE yp_ready gauge\nyp_ready %d\n", ready)
+	fmt.Fprintf(w, "# TYPE yp_catalog_index gauge\nyp_catalog_index %d\n", st.Index)
+	fmt.Fprintf(w, "# TYPE yp_catalog_nodes gauge\nyp_catalog_nodes %d\n", st.Nodes)
+	fmt.Fprintf(w, "# TYPE yp_catalog_services gauge\nyp_catalog_services %d\n", st.Services)
+	fmt.Fprintf(w, "# TYPE yp_catalog_dcs gauge\nyp_catalog_dcs %d\n", len(st.DCs))
 	// A datacenter that has lost every node is still there, with none.
 	st.DCs[s.cfg.DC] += 0
 	for _, p := range s.cfg.Peers {
 		st.DCs[p.DC] += 0
 	}
-	fmt.Fprintf(w, "# TYPE svc_dc_nodes gauge\n")
+	fmt.Fprintf(w, "# TYPE yp_dc_nodes gauge\n")
 	for _, dc := range slices.Sorted(maps.Keys(st.DCs)) {
-		fmt.Fprintf(w, "svc_dc_nodes{dc=%q} %d\n", dc, st.DCs[dc])
+		fmt.Fprintf(w, "yp_dc_nodes{dc=%q} %d\n", dc, st.DCs[dc])
 	}
 	if peers := s.peerStatus(); len(peers) > 0 {
 		for _, m := range []struct {
 			name  string
 			value func(api.PeerStatus) float64
 		}{
-			{"svc_peer_up", func(p api.PeerStatus) float64 { return metrics.Bool(p.Up) }},
-			{"svc_peer_dead", func(p api.PeerStatus) float64 { return metrics.Bool(p.Dead) }},
-			{"svc_peer_age_seconds", func(p api.PeerStatus) float64 { return p.AgeSeconds }},
+			{"yp_peer_up", func(p api.PeerStatus) float64 { return metrics.Bool(p.Up) }},
+			{"yp_peer_dead", func(p api.PeerStatus) float64 { return metrics.Bool(p.Dead) }},
+			{"yp_peer_age_seconds", func(p api.PeerStatus) float64 { return p.AgeSeconds }},
 		} {
 			fmt.Fprintf(w, "# TYPE %s gauge\n", m.name)
 			for _, p := range peers {
@@ -257,8 +257,8 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	fmt.Fprintf(w, "# TYPE svc_lease_expirations_total counter\nsvc_lease_expirations_total %d\n", s.expirations.Load())
-	fmt.Fprintf(w, "# TYPE svc_sweeps_total counter\nsvc_sweeps_total %d\n", s.sweeps.Load())
+	fmt.Fprintf(w, "# TYPE yp_lease_expirations_total counter\nyp_lease_expirations_total %d\n", s.expirations.Load())
+	fmt.Fprintf(w, "# TYPE yp_sweeps_total counter\nyp_sweeps_total %d\n", s.sweeps.Load())
 	s.answers.WriteMetrics(w)
 	metrics.Process(w, s.Expiry)
 }

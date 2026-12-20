@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // targetGroup is an entry of what Prometheus expects of HTTP service
@@ -49,18 +49,18 @@ func target(in *model.Instance) (targetGroup, bool) {
 		}
 	}
 	l := map[string]string{
-		"__meta_svc_service": s.Name,
-		"__meta_svc_id":      s.ID,
-		"__meta_svc_node":    in.Node,
-		"__meta_svc_dc":      in.DC,
-		"__meta_svc_health":  s.Health.String(),
+		"__meta_yp_service": s.Name,
+		"__meta_yp_id":      s.ID,
+		"__meta_yp_node":    in.Node,
+		"__meta_yp_dc":      in.DC,
+		"__meta_yp_health":  s.Health.String(),
 	}
 	if len(s.Tags) > 0 {
 		// Commas at both ends let a pattern match a whole tag: .*,prod,.*
-		l["__meta_svc_tags"] = "," + strings.Join(s.Tags, ",") + ","
+		l["__meta_yp_tags"] = "," + strings.Join(s.Tags, ",") + ","
 	}
 	for _, k := range slices.Sorted(maps.Keys(s.Labels)) {
-		name := "__meta_svc_label_" + labelName(k)
+		name := "__meta_yp_label_" + labelName(k)
 		if _, taken := l[name]; !taken || labelName(k) == k {
 			l[name] = s.Labels[k]
 		}

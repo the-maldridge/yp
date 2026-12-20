@@ -18,15 +18,15 @@ import (
 	"time"
 	"unicode"
 
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
-	"svc/internal/template"
-	"svc/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/template"
+	"github.com/the-maldridge/yp/internal/tlsid"
 )
 
-const queryHelp = `usage: svc query [flags] [SERVICE]
-       svc watch [flags] SERVICE
+const queryHelp = `usage: yp query [flags] [SERVICE]
+       yp watch [flags] SERVICE
 
 query prints the instances of a service, or of all services. watch prints them,
 and then again whenever they change, until interrupted.
@@ -34,7 +34,7 @@ and then again whenever they change, until interrupted.
 With -json, query prints one array of instances, and watch prints such an array
 on a line of its own for each change:
 
-  svc query -json web | jq -r '.[] | "\(.address):\(.service.port)"'
+  yp query -json web | jq -r '.[] | "\(.address):\(.service.port)"'
 
 Finding no instances is not an error: the result is an empty table or []. If no
 server answers, query prints nothing to standard output and exits with status 1.
@@ -43,7 +43,7 @@ watch keeps trying.
 flags:
 `
 
-const renderHelp = `usage: svc render [flags] TEMPLATE
+const renderHelp = `usage: yp render [flags] TEMPLATE
 
 render prints what the agent would write from a Jinja2 template, and changes no
 file.
@@ -51,7 +51,7 @@ file.
 flags:
 `
 
-// querySettings is the command line of svc query, svc watch and svc render.
+// querySettings is the command line of yp query, yp watch and yp render.
 type querySettings struct {
 	q       client.Query
 	json    bool
@@ -65,7 +65,7 @@ type querySettings struct {
 
 func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, error) {
 	var s querySettings
-	fs := flag.NewFlagSet("svc "+cmd, flag.ContinueOnError)
+	fs := flag.NewFlagSet("yp "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	help := queryHelp
 	if cmd == "render" {
@@ -78,7 +78,7 @@ func parseQuery(cmd string, args []string, stderr io.Writer) (*querySettings, er
 		fs.StringVar(&s.q.Tag, "tag", "", "only instances with this tag")
 	}
 	fs.Usage = func() { fmt.Fprint(stderr, help); fs.PrintDefaults() }
-	fs.StringVar(&s.config, "config", os.Getenv("SVC_CONFIG"), "agent config file to take the servers and CA from (default $SVC_CONFIG)")
+	fs.StringVar(&s.config, "config", os.Getenv("YP_CONFIG"), "agent config file to take the servers and CA from (default $YP_CONFIG)")
 	fs.StringVar(&s.servers, "server", "", "comma-separated server URLs, instead of those in the config")
 	fs.StringVar(&s.ca, "ca", "", "PEM file of the CA that signs the servers, instead of the one in the config")
 	fs.DurationVar(&s.timeout, "timeout", 5*time.Second, "how long to give each server to answer (not for watch)")
@@ -138,7 +138,7 @@ func (s *querySettings) client() (*client.Client, *config.Agent, error) {
 		servers = strings.Split(s.servers, ",")
 	}
 	if len(servers) == 0 {
-		return nil, nil, errors.New("no servers: use -config, -server or $SVC_CONFIG")
+		return nil, nil, errors.New("no servers: use -config, -server or $YP_CONFIG")
 	}
 	for i := range servers {
 		servers[i] = strings.TrimRight(strings.TrimSpace(servers[i]), "/")
@@ -222,7 +222,7 @@ func complain(w io.Writer) func(string, error) {
 			return
 		}
 		m[server] = said{err.Error(), time.Now()}
-		fmt.Fprintf(w, "svc: %s: %v (still trying)\n", server, err)
+		fmt.Fprintf(w, "yp: %s: %v (still trying)\n", server, err)
 	}
 }
 

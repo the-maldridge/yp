@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func TestWatchIgnoresUnrelatedServices(t *testing.T) {
@@ -65,10 +65,10 @@ func TestServiceIndexFollowsMoves(t *testing.T) {
 }
 
 // TestFanout measures the time for every watcher of a service to observe one
-// instance going critical. Scale with SVC_FANOUT_N (default 2000).
+// instance going critical. Scale with YP_FANOUT_N (default 2000).
 func TestFanout(t *testing.T) {
 	n := 2000
-	if s := os.Getenv("SVC_FANOUT_N"); s != "" {
+	if s := os.Getenv("YP_FANOUT_N"); s != "" {
 		n, _ = strconv.Atoi(s)
 	}
 	c := New()

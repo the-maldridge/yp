@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 func rnode(dc, name string, gen uint64, port int) model.Node {

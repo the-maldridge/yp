@@ -20,8 +20,8 @@ median.
 
 ## What exists
 
-- `cmd/svc`: the agent and server. `cmd/svcload`: the load tool.
-- `svcload` runs simulated agents, each with its own certificate (issued with a
+- `cmd/yp`: the agent and server. `cmd/ypload`: the load tool.
+- `ypload` runs simulated agents, each with its own certificate (issued with a
   `-mgmt` host-atom, so suffix stripping is exercised), its own connections,
   heartbeats at a third of the lease, and a long-poll watch on service `web`.
   It injects a failure (`-scenario health|death|churn`) and prints p50, p90, p99
@@ -33,7 +33,7 @@ median.
 - One fleet can be split over processes and hosts with `-prefix`, `-total`,
   `-inject=false` and `-at stdin`.
 - Embedded mode runs servers inside the tool, which shares CPU with the
-  agents. External mode (`-urls`, `-ca-cert`, `-ca-key`) drives separate `svc
+  agents. External mode (`-urls`, `-ca-cert`, `-ca-key`) drives separate `yp
   server` processes. `-gen-ca DIR -server-names IP,NAME` writes a test CA and
   server certificate.
 - Each simulated agent holds about three connections in external mode (HTTP/2
@@ -79,7 +79,7 @@ median.
 
 Separates the code from the wire.
 
-- Run three `svc server` processes and `svcload` on one large host, loopback
+- Run three `yp server` processes and `ypload` on one large host, loopback
   only, with the servers and the generator on different CPU sockets.
 - Ladder: 1000, 4000, 8000 agents. Scenarios: steady (3 minutes, to cover
   several watch timeouts), health, death (lease 30s), health with a sample of
@@ -115,7 +115,7 @@ Separates the code from the wire.
 - Health: max under 10s at 8000 agents, including with churn up to the highest
   rate tested, and including the restart scenarios.
 - Zero heartbeat errors and zero false lease expiries
-  (`svc_lease_expirations_total` equals the number of injected deaths).
+  (`yp_lease_expirations_total` equals the number of injected deaths).
 - Heartbeat PUT p99 under 1s during a fan-out.
 
 Each health and death case is run three times and the worst is reported. A run

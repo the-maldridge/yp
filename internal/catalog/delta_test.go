@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // follow applies a delta the plain way, as an independent check of it.

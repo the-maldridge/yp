@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 const (
@@ -92,7 +92,7 @@ type nodeRow struct {
 	Passing, Warning, Critical int
 }
 
-// filters is what the URL asks for. The names are those of svc query's flags.
+// filters is what the URL asks for. The names are those of yp query's flags.
 type filters struct {
 	Service, Tag, Node string
 	// DC is "" for all. The pages show everything unless told otherwise,

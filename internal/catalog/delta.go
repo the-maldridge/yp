@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"slices"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // maxSteps bounds how many changes back a result can be compared. A watcher is

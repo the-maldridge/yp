@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 type key struct{ dc, node string }

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"svc/internal/config"
-	"svc/internal/tlsid"
-	"svc/internal/tlsid/tlstest"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/tlsid/tlstest"
 )
 
 const nodeBody = `{"name":"%s","dc":"%s","generation":%d,"services":[{"name":"web","id":"web"}]}`

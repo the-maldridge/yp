@@ -25,8 +25,8 @@ import (
 	"github.com/nikolalohinski/gonja/v2/parser"
 	"github.com/nikolalohinski/gonja/v2/tokens"
 
-	"svc/internal/client"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 const (

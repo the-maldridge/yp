@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"svc/internal/command"
-	"svc/internal/config"
+	"github.com/the-maldridge/yp/internal/command"
+	"github.com/the-maldridge/yp/internal/config"
 )
 
 const (
@@ -45,7 +45,7 @@ func newFile(t config.Template) *file {
 // hidden names a file of ours beside the destination.
 func (f *file) hidden(what string) string {
 	dir, base := filepath.Split(f.path)
-	return dir + ".svc-" + base + "-" + what
+	return dir + ".yp-" + base + "-" + what
 }
 
 // write makes the destination hold text, and reports whether it had to change.

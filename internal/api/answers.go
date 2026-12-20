@@ -31,12 +31,12 @@ func (a *Answers) count(kind, bytes int) {
 
 // WriteMetrics writes the counters in the Prometheus text format.
 func (a *Answers) WriteMetrics(w io.Writer) {
-	fmt.Fprintln(w, "# TYPE svc_service_answers_total counter")
+	fmt.Fprintln(w, "# TYPE yp_service_answers_total counter")
 	for k, name := range answerNames {
-		fmt.Fprintf(w, "svc_service_answers_total{kind=%q} %d\n", name, a.n[k].Load())
+		fmt.Fprintf(w, "yp_service_answers_total{kind=%q} %d\n", name, a.n[k].Load())
 	}
-	fmt.Fprintln(w, "# TYPE svc_service_answer_bytes_total counter")
+	fmt.Fprintln(w, "# TYPE yp_service_answer_bytes_total counter")
 	for k, name := range answerNames {
-		fmt.Fprintf(w, "svc_service_answer_bytes_total{kind=%q} %d\n", name, a.bytes[k].Load())
+		fmt.Fprintf(w, "yp_service_answer_bytes_total{kind=%q} %d\n", name, a.bytes[k].Load())
 	}
 }

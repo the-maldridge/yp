@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"svc/internal/metrics"
+	"github.com/the-maldridge/yp/internal/metrics"
 )
 
 // pushed is how pushing to one server goes.
@@ -41,17 +41,17 @@ func (a *Agent) MetricsHandler(expiry func() time.Time) http.Handler {
 			failures = append(failures, metrics.Labeled(float64(p.failures), "server", s))
 			p.mu.Unlock()
 		}
-		metrics.Gauge(w, "svc_agent_server_up", up...)
-		metrics.Gauge(w, "svc_agent_server_age_seconds", age...)
-		metrics.Counter(w, "svc_agent_push_failures_total", failures...)
+		metrics.Gauge(w, "yp_agent_server_up", up...)
+		metrics.Gauge(w, "yp_agent_server_age_seconds", age...)
+		metrics.Counter(w, "yp_agent_push_failures_total", failures...)
 
 		var health []metrics.Sample
 		for _, d := range a.loader.Definitions() {
 			h, _ := a.checks.health(&d)
 			health = append(health, metrics.Labeled(float64(h), "service", d.Service.Name, "id", d.Service.ID))
 		}
-		metrics.Gauge(w, "svc_agent_service_health", health...)
-		metrics.Gauge(w, "svc_agent_service_file_errors", metrics.Sample{Value: float64(len(a.loader.Errors()))})
+		metrics.Gauge(w, "yp_agent_service_health", health...)
+		metrics.Gauge(w, "yp_agent_service_file_errors", metrics.Sample{Value: float64(len(a.loader.Errors()))})
 
 		var ok, pending, writes, failed []metrics.Sample
 		if a.templates != nil {
@@ -62,10 +62,10 @@ func (a *Agent) MetricsHandler(expiry func() time.Time) http.Handler {
 				failed = append(failed, metrics.Labeled(float64(t.Failures), "dest", t.Dest))
 			}
 		}
-		metrics.Gauge(w, "svc_agent_template_ok", ok...)
-		metrics.Gauge(w, "svc_agent_template_reload_pending", pending...)
-		metrics.Counter(w, "svc_agent_template_writes_total", writes...)
-		metrics.Counter(w, "svc_agent_template_failures_total", failed...)
+		metrics.Gauge(w, "yp_agent_template_ok", ok...)
+		metrics.Gauge(w, "yp_agent_template_reload_pending", pending...)
+		metrics.Counter(w, "yp_agent_template_writes_total", writes...)
+		metrics.Counter(w, "yp_agent_template_failures_total", failed...)
 		metrics.Process(w, expiry)
 	})
 	return mux

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/client"
-	"svc/internal/config"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
 )
 
 var short = Limits{Header: 300 * time.Millisecond, Body: 300 * time.Millisecond, Answer: 300 * time.Millisecond, Idle: 300 * time.Millisecond}

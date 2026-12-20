@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/api"
-	"svc/internal/catalog"
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/api"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 type logBuffer struct {
@@ -126,7 +126,7 @@ func TestFollowsServicesAndReloads(t *testing.T) {
 	b.file("in.j2", "{{ node.name }}: "+hosts)
 	b.becomes("me: b ")
 	b.stop()
-	left, _ := filepath.Glob(b.path(".svc-*"))
+	left, _ := filepath.Glob(b.path(".yp-*"))
 	if len(left) != 0 {
 		t.Fatalf("left behind: %v", left)
 	}

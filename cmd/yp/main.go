@@ -1,4 +1,4 @@
-// Command svc is the service discovery agent and server, and queries them.
+// Command yp is the service discovery agent and server, and queries them.
 package main
 
 import (
@@ -17,11 +17,11 @@ import (
 	"syscall"
 	"time"
 
-	"svc/internal/agent"
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/server"
-	"svc/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/agent"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/server"
+	"github.com/the-maldridge/yp/internal/tlsid"
 )
 
 // version is set by the release build.
@@ -35,7 +35,7 @@ func versionText() string {
 			v = bi.Main.Version
 		}
 	}
-	return fmt.Sprintf("svc %s (%s, %s/%s)", v, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	return fmt.Sprintf("yp %s (%s, %s/%s)", v, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 }
 
 func main() {
@@ -54,7 +54,7 @@ func main() {
 	case "query", "watch", "render":
 		// For people and pipelines, so no log format and no timestamps.
 		if err := runQuery(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr); err != nil {
-			fmt.Fprintln(os.Stderr, "svc:", err)
+			fmt.Fprintln(os.Stderr, "yp:", err)
 			os.Exit(1)
 		}
 	case "version":
@@ -69,12 +69,12 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `usage: svc agent|server -config FILE
-       svc query [flags] [SERVICE]
-       svc watch [flags] SERVICE
-       svc render [flags] TEMPLATE
-       svc version
-Run svc query -h or svc render -h for the flags.
+	fmt.Fprint(os.Stderr, `usage: yp agent|server -config FILE
+       yp query [flags] [SERVICE]
+       yp watch [flags] SERVICE
+       yp render [flags] TEMPLATE
+       yp version
+Run yp query -h or yp render -h for the flags.
 `)
 	os.Exit(2)
 }

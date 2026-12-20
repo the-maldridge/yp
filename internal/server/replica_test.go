@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"svc/internal/catalog"
-	"svc/internal/client"
-	"svc/internal/config"
-	"svc/internal/model"
-	"svc/internal/tlsid"
-	"svc/internal/tlsid/tlstest"
+	"github.com/the-maldridge/yp/internal/catalog"
+	"github.com/the-maldridge/yp/internal/client"
+	"github.com/the-maldridge/yp/internal/config"
+	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/tlsid"
+	"github.com/the-maldridge/yp/internal/tlsid/tlstest"
 )
 
 // remote is a server of dc2 that can be cut off.
@@ -137,7 +137,7 @@ func TestPeerIsFollowed(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
-	for _, want := range []string{`svc_peer_up{dc="dc2"} 1`, `svc_peer_dead{dc="dc2"} 0`, `svc_dc_nodes{dc="dc2"} 1`, `svc_peer_age_seconds{dc="dc2"} `} {
+	for _, want := range []string{`yp_peer_up{dc="dc2"} 1`, `yp_peer_dead{dc="dc2"} 0`, `yp_dc_nodes{dc="dc2"} 1`, `yp_peer_age_seconds{dc="dc2"} `} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("no %s in\n%s", want, rec.Body)
 		}

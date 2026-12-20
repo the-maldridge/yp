@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // ServiceSummary describes all instances of one service.

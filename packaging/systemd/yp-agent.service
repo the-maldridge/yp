@@ -1,5 +1,5 @@
 [Unit]
-Description=svc service discovery agent
+Description=yp service discovery agent
 Wants=network-online.target
 After=network-online.target
 # The host leaves the catalog if the agent stays down, so never give up.
@@ -7,11 +7,11 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=exec
-ExecStart=/usr/local/bin/svc agent -config /etc/svc/agent.yaml
+ExecStart=/usr/local/bin/yp agent -config /etc/yp/agent.yaml
 Restart=always
 RestartSec=2
 # Runs as root, to write config files from templates and reload programs. If it
-# does neither, and its checks allow it, set User=svc.
+# does neither, and its checks allow it, set User=yp.
 #
 # On stop only the agent is told, since it lets a reload finish, for up to 60s.
 KillMode=mixed

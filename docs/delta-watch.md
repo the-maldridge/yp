@@ -32,7 +32,7 @@ Measured with the repo's own types, 8000 instances in the result:
 
 Request: `GET /v1/services?service=web&index=N&wait=55s&delta=1`
 
-A delta answer carries the header `X-Svc-Since: N` and this body:
+A delta answer carries the header `X-YP-Since: N` and this body:
 
 ```json
 {
@@ -47,10 +47,10 @@ A delta answer carries the header `X-Svc-Since: N` and this body:
   identified by `dc`, `node` and service `id`, which is unique on a node.
 - `removed` means "no longer in this result". With the default health filter, a
   host that turns critical is removed, and is in `changed` when it recovers.
-- `X-Svc-Index` is as now. `X-Svc-Count` is still the size of the whole result.
+- `X-YP-Index` is as now. `X-YP-Count` is still the size of the whole result.
 - A wait that times out gets a delta with neither list. Today it gets the full
   result, which costs a quiet 8000-host fleet about 8 MB/s.
-- No `X-Svc-Since` header means the body is a full result.
+- No `X-YP-Since` header means the body is a full result.
 
 Nothing changes without `delta=1`. An old client on a new server gets full
 results, and so does a new client on an old server, which ignores the parameter.
@@ -114,8 +114,8 @@ to show whether deltas are really being used.
 change. It applies each delta to a copy, because the reader may still hold the
 previous list. `Services` still makes plain, full queries.
 
-It drops its version and fetches the full result if `X-Svc-Since` is not the
-version it asked from, or if the list's length afterwards is not `X-Svc-Count`.
+It drops its version and fetches the full result if `X-YP-Since` is not the
+version it asked from, or if the list's length afterwards is not `X-YP-Count`.
 After any error or change of server it starts from a full result, as now.
 
 ## What to expect
@@ -153,7 +153,7 @@ still send full results. The 42.7s restart time is mostly the 30s warmup.
 3. API, encoding cache and metrics.
 4. Client. Tests cover an old server, an old client, a restart, a cache wipe, a
    mismatched base and a wrong count.
-5. svcload: at the end of a run, decoding watchers compare the list they built
+5. ypload: at the end of a run, decoding watchers compare the list they built
    with a fresh full result, so that a wrong list fails the run.
 6. Lab, 8000 agents on three and five servers: single health change and death,
    churn at 0.5, 1 and 2/s, then 5 and 10/s to find the new limit, and the

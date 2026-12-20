@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"time"
 
-	"svc/internal/model"
+	"github.com/the-maldridge/yp/internal/model"
 )
 
 // Query selects services. It mirrors the API's query parameters.
@@ -176,13 +176,13 @@ func (c *Client) services(ctx context.Context, server string, q Query, index uin
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return nil, fmt.Errorf("%s: %s", resp.Status, bytes.TrimSpace(b))
 	}
-	idx, err := strconv.ParseUint(resp.Header.Get("X-Svc-Index"), 10, 64)
+	idx, err := strconv.ParseUint(resp.Header.Get("X-YP-Index"), 10, 64)
 	if err != nil {
-		return nil, errors.New("response has no valid X-Svc-Index")
+		return nil, errors.New("response has no valid X-YP-Index")
 	}
 	out := &Response{Index: idx, Server: server}
-	out.Count, _ = strconv.Atoi(resp.Header.Get("X-Svc-Count"))
-	since := resp.Header.Get("X-Svc-Since")
+	out.Count, _ = strconv.Atoi(resp.Header.Get("X-YP-Count"))
+	since := resp.Header.Get("X-YP-Since")
 	if since != "" && (held == nil || since != strconv.FormatUint(index, 10)) {
 		return nil, errBadDelta
 	}
