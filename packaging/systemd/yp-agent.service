@@ -16,6 +16,9 @@ RestartSec=2
 # On stop only the agent is told, since it lets a reload finish, for up to 60s.
 KillMode=mixed
 TimeoutStopSec=75
+# Where yp drain is remembered.
+StateDirectory=yp-agent
+StateDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target

@@ -41,6 +41,8 @@ backend web
   Without `dc` these are the instances of the agent's own datacenter;
   `dc="any"` gives those of all. To use other sites only when there is nothing
   here: `{% for s in service("web") or service("web", dc="any") %}`.
+  `health` is the worst to include, so drained instances are left out unless it is
+  `"any"`.
 - `node`: this host's `name`, `dc` and `address`.
 - `env`: the agent's environment.
 - `fail(message)`: gives up and keeps the old file, for instance when a list is

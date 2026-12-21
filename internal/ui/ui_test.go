@@ -173,3 +173,35 @@ func TestNoticesAndHeaders(t *testing.T) {
 		t.Errorf("%d %s", code, body)
 	}
 }
+
+func TestDrained(t *testing.T) {
+	u := setup(t)
+	n := model.Node{Name: "n3", DC: "dc1", Generation: 1, Services: []model.Service{
+		{Name: "cache", ID: "cache", Health: model.Drained, HealthOutput: "drained: disk (check: passing)"},
+		{Name: "web", ID: "web", Health: model.Drained}}}
+	if _, err := u.Catalog.Upsert(n); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		"/ui/?health=drained":           "cache/0 web/2",
+		"/ui/?health=failing":           "db/0 web/2",
+		"/ui/instances?health=drained":  "cache/cache web/web",
+		"/ui/instances?health=failing":  "db/db web/web",
+		"/ui/instances?health=critical": "db/db web/web-1 web/web web/web",
+		"/ui/instances?service=cache":   "cache/cache",
+		"/ui/nodes?health=drained":      "n3/dc1",
+		"/ui/nodes?health=failing":      "n1/dc1 n2/dc1",
+	} {
+		code, body, _ := get(u, path)
+		if got := rows(body); code != 200 || got != want {
+			t.Errorf("%s: %d %q, want %q", path, code, got, want)
+		}
+	}
+	_, body, _ := get(u, "/ui/")
+	if !strings.Contains(body, `<span class="h drained">1</span>`) || !strings.Contains(body, `<th class="n">Drained</th>`) {
+		t.Error("no drained column")
+	}
+	if _, body, _ := get(u, "/ui/instances?service=cache"); !strings.Contains(body, `<span class="h drained">drained</span>`) || !strings.Contains(body, "drained: disk") {
+		t.Error("the instance does not show why")
+	}
+}

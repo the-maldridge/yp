@@ -64,7 +64,15 @@ func TestDocumentation(t *testing.T) {
 	if len(names) < 10 {
 		t.Fatalf("%s", rec.Body)
 	}
-	ag := agent.New(&config.Agent{Servers: []string{"http://127.0.0.1:1"}, Templates: []config.Template{{Source: "/a", Dest: "/b"}}}, nil, nil)
+	// An agent with a drained service, so that every metric has a sample.
+	svcDir, stateDir := t.TempDir(), t.TempDir()
+	os.WriteFile(svcDir+"/web.yaml", []byte("name: web\n"), 0o644)
+	os.WriteFile(stateDir+"/drain.json", []byte(`{"node": {"since": "2026-01-01T00:00:00Z"}}`), 0o644)
+	ag := agent.New(&config.Agent{Servers: []string{"http://127.0.0.1:1"}, ServicesDir: svcDir, StateDir: stateDir,
+		Templates: []config.Template{{Source: "/a", Dest: "/b"}}}, nil, nil)
+	if _, err := ag.Loader().Scan(); err != nil {
+		t.Fatal(err)
+	}
 	arec := httptest.NewRecorder()
 	ag.MetricsHandler(time.Now).ServeHTTP(arec, httptest.NewRequest("GET", "/metrics", nil))
 	agents := typed.FindAllSubmatch(arec.Body.Bytes(), -1)

@@ -89,7 +89,7 @@ type view struct {
 
 type nodeRow struct {
 	model.Node
-	Passing, Warning, Critical int
+	Passing, Warning, Critical, Drained int
 }
 
 // filters is what the URL asks for. The names are those of yp query's flags.
@@ -98,8 +98,8 @@ type filters struct {
 	// DC is "" for all. The pages show everything unless told otherwise,
 	// unlike a query, which is for finding something to connect to.
 	DC string
-	// Health is "" for any, the worst to include, or "failing" for all that
-	// are not passing.
+	// Health is "" for any, the worst to include, "failing" for warning and
+	// critical, or "drained" for only those drained.
 	Health string
 	// Q is words that must all be found somewhere in a row.
 	Q       string
@@ -120,7 +120,7 @@ func parse(r *http.Request) (f filters, err error) {
 	if f.Health == "any" {
 		f.Health = ""
 	}
-	if f.Health != "" && f.Health != "failing" {
+	if f.Health != "" && f.Health != "failing" && f.Health != "drained" {
 		if _, err := model.ParseHealth(f.Health); err != nil {
 			return f, err
 		}
@@ -274,6 +274,7 @@ func (u *UI) services(v *view) error {
 	rows := slices.DeleteFunc(u.Catalog.Overview(v.F.DC, v.F.Tag), func(s catalog.ServiceSummary) bool {
 		switch {
 		case v.F.Health == "failing" && s.Warning+s.Critical == 0,
+			v.F.Health == "drained" && s.Drained == 0,
 			v.F.Health == "passing" && s.Passing == 0,
 			v.F.Health == "warning" && s.Passing+s.Warning == 0:
 			return true
@@ -286,20 +287,20 @@ func (u *UI) services(v *view) error {
 
 func (u *UI) instances(v *view) error {
 	q := catalog.Query{DC: v.F.DC, Node: v.F.Node, Service: v.F.Service, Tag: v.F.Tag, AnyHealth: true}
-	failing := v.F.Health == "failing"
-	if v.F.Health != "" && !failing {
+	failing, drained := v.F.Health == "failing", v.F.Health == "drained"
+	if v.F.Health != "" && !failing && !drained {
 		q.AnyHealth = false
 		q.MaxHealth, _ = model.ParseHealth(v.F.Health)
 	}
 	match := v.F.words()
 	all, _ := u.Catalog.ServicesShared(q)
 	rows := all
-	if failing || v.F.Q != "" {
+	if failing || drained || v.F.Q != "" {
 		rows = nil // all is shared
 		for i := range all {
 			in := &all[i]
 			s := &in.Service
-			if failing && s.Health == model.Passing {
+			if (failing && (s.Health == model.Passing || s.Health == model.Drained)) || (drained && s.Health != model.Drained) {
 				continue
 			}
 			texts := append([]string{s.Name, s.ID, in.Node, in.DC, hostport(in.Address, s.Port), s.Health.String(), s.HealthOutput}, s.Tags...)
@@ -331,11 +332,13 @@ func (u *UI) nodes(v *view) error {
 				r.Passing++
 			case model.Warning:
 				r.Warning++
+			case model.Drained:
+				r.Drained++
 			default:
 				r.Critical++
 			}
 		}
-		if (v.F.Health == "failing" && r.Warning+r.Critical == 0) || (v.F.Node != "" && n.Name != v.F.Node) || !match(texts...) {
+		if (v.F.Health == "failing" && r.Warning+r.Critical == 0) || (v.F.Health == "drained" && r.Drained == 0) || (v.F.Node != "" && n.Name != v.F.Node) || !match(texts...) {
 			continue
 		}
 		rows = append(rows, r)

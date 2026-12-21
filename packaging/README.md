@@ -83,9 +83,20 @@ host for 10s after its agent stops (`restart_grace`).
 ## Rebooting a host
 
 ```sh
-yp leave -config /etc/yp/agent.yaml
+yp leave
 ```
 
 This takes the host out of the catalog at once. Give programs a few seconds to hear of it
 before stopping anything. The host is back once its agent has started again, which also
 means that `yp leave` can be undone by restarting the agent.
+
+## Working on a host that stays up
+
+```sh
+yp drain -reason "disk swap"
+yp drain -undo
+```
+
+This takes the host's services out of use but keeps them in the catalog. Name services
+to drain only those. A drain lasts until it is undone, also across reboots: the agent
+keeps it in `/var/lib/yp-agent`.

@@ -148,14 +148,14 @@ Those are the job names that the alerts in `packaging/prometheus/alerts.yaml` ex
 
 The filters are those of `GET /v1/services`: `service`, `tag`, `node`, `dc` and
 `health`. `dc` is the server's own unless given, and `dc=any` gives all. Unlike there,
-`health` is `any` unless given, so that failing services are still scraped.
+`health` is `any` unless given, so that failing and drained services are still scraped.
 
 | Label | |
 |---|---|
 | `__meta_yp_service` | The service's name. |
 | `__meta_yp_id` | Its id on the host. |
 | `__meta_yp_node`, `__meta_yp_dc` | Where it runs. |
-| `__meta_yp_health` | `passing`, `warning` or `critical`. |
+| `__meta_yp_health` | `passing`, `warning`, `critical` or `drained`. |
 | `__meta_yp_tags` | All tags, with a comma before and after each: `,metrics,prod,`. |
 | `__meta_yp_label_NAME` | Each label. Characters other than letters, digits and `_` become `_`. |
 

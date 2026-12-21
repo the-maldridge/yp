@@ -12,12 +12,12 @@ type ServiceSummary struct {
 	Name string
 	// DCs and Tags are those of any instance, sorted.
 	DCs, Tags []string
-	// Passing, Warning and Critical count the instances.
-	Passing, Warning, Critical int
+	// Passing, Warning, Critical and Drained count the instances.
+	Passing, Warning, Critical, Drained int
 }
 
 // Instances is how many there are.
-func (s *ServiceSummary) Instances() int { return s.Passing + s.Warning + s.Critical }
+func (s *ServiceSummary) Instances() int { return s.Passing + s.Warning + s.Critical + s.Drained }
 
 // Overview summarizes every service with instances in dc that have tag, counting
 // only those, sorted by name. Either may be "" for all.
@@ -48,6 +48,8 @@ func (c *Catalog) Overview(dc, tag string) []ServiceSummary {
 				x.Passing++
 			case model.Warning:
 				x.Warning++
+			case model.Drained:
+				x.Drained++
 			default:
 				x.Critical++
 			}

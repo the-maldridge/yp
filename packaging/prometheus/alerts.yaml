@@ -87,3 +87,10 @@ groups:
     labels: {severity: warning}
     annotations:
       summary: "{{ $labels.dest }} on {{ $labels.instance }} has changed, but the reload command fails"
+
+  - alert: YPDrainedLong
+    # Drains last until undone, so one can be forgotten.
+    expr: time() - yp_agent_drained_since_timestamp_seconds > 86400
+    labels: {severity: warning}
+    annotations:
+      summary: "{{ $labels.id }} on {{ $labels.instance }} has been drained for over a day; yp drain -undo puts it back in use"

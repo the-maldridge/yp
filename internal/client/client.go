@@ -26,7 +26,7 @@ type Query struct {
 	Node    string
 	Service string
 	Tag     string
-	// Health is "" or "passing" (default), "warning", "critical" or "any".
+	// Health is "" or "passing" (default), "warning", "critical", or "any" to include drained.
 	Health string
 }
 

@@ -64,6 +64,9 @@ type Agent struct {
 	MetricsListen string `yaml:"metrics_listen"`
 	// Templates are the files to write from templates.
 	Templates []Template `yaml:"templates"`
+	// StateDir is where the agent keeps what `yp drain` did, so that it lasts
+	// across restarts. Defaults to /var/lib/yp-agent.
+	StateDir string `yaml:"state_dir"`
 }
 
 // CheckFile stands for the new file's name in a template's check command.
@@ -247,6 +250,9 @@ func LoadAgent(path string) (*Agent, error) {
 	if c.Rescan == 0 {
 		c.Rescan = Duration(time.Minute)
 	}
+	if c.StateDir == "" {
+		c.StateDir = "/var/lib/yp-agent"
+	}
 	if c.RestartGrace == nil {
 		g := min(Duration(10*time.Second), c.Lease)
 		c.RestartGrace = &g
@@ -258,6 +264,8 @@ func LoadAgent(path string) (*Agent, error) {
 		return nil, fmt.Errorf("%s: dc is required and must not be %q", path, model.AnyDC)
 	case c.ServicesDir == "":
 		return nil, fmt.Errorf("%s: services_dir is required", path)
+	case !filepath.IsAbs(c.StateDir):
+		return nil, fmt.Errorf("%s: state_dir must be an absolute path", path)
 	case len(c.Servers) == 0:
 		return nil, fmt.Errorf("%s: at least one server is required", path)
 	}

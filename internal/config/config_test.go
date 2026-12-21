@@ -123,3 +123,19 @@ func TestRestartGrace(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentStateDir(t *testing.T) {
+	for yaml, want := range map[string]string{
+		"":                      "/var/lib/yp-agent",
+		"state_dir: /srv/yp\n":  "/srv/yp",
+		"state_dir: relative\n": "",
+		"state_dir: ./srv/yp\n": "",
+	} {
+		path := filepath.Join(t.TempDir(), "agent.yaml")
+		os.WriteFile(path, []byte("dc: dc1\nservices_dir: /s\nservers: [http://x]\n"+yaml), 0o600)
+		c, err := LoadAgent(path)
+		if (err == nil) != (want != "") || (err == nil && c.StateDir != want) {
+			t.Errorf("%q: %v %+v", yaml, err, c)
+		}
+	}
+}

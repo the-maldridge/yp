@@ -38,6 +38,7 @@ service files and templates are read again by themselves.
 | `tls` | none | `cert`, `key` and `ca`. The `ca` signs the servers. Needed for `https` servers. |
 | `metrics_listen` | none | Address to serve `/metrics` on, over plain HTTP. |
 | `templates` | none | Files to write; see below. |
+| `state_dir` | `/var/lib/yp-agent` | Absolute path where the agent keeps what `yp drain` did, so that it lasts across restarts. |
 
 Each of `templates`:
 
@@ -93,7 +94,8 @@ and the agent logs both names.
 |---|---|
 | `yp server -config FILE` | Run a server. |
 | `yp agent -config FILE` | Run an agent. |
-| `yp leave -config FILE` | Take this host out of the catalog now, until its agent is started again. Only for root and the agent's user. |
+| `yp leave` | Take this host out of the catalog now, until its agent is started again. Only for root and the agent's user. |
+| `yp drain [-reason TEXT] [SERVICE...]` | Take this host's services out of use while they stay in the catalog: all of them, or those with these names or IDs. They are `drained` until `yp drain -undo [SERVICE...]`, also across restarts. Only for root and the agent's user. |
 | `yp query [flags] [SERVICE]` | Print instances of a service, or of all. `-json` is for other programs. |
 | `yp watch [flags] SERVICE` | Print them, and then each change. |
 | `yp render [flags] TEMPLATE` | Print what a template would give, and write nothing. |
@@ -101,6 +103,18 @@ and the agent logs both names.
 
 `query`, `watch` and `render` take the servers from an agent's config, given by
 `-config` or `$YP_CONFIG`, or from `-server` and `-ca`. `-h` lists the other flags.
+
+`leave` and `drain` find the agent running on the host by its socket, so they need no
+config. If several agents run there, `-node` and, if two share a node name, `-dc` pick
+one; `-config FILE` takes both from that agent's config instead.
+
+`leave` and `drain` return once every server has the change, or say which could not be
+told; the agent keeps trying those. A drained service keeps its place in the catalog,
+and its checks go on: its health output says why it was drained and what the check
+says, such as `drained: kernel update (check: passing)`. With `-undo` and no names,
+every drain of the host ends; a service drained by name is undone by the same name.
+If the agent cannot read what it kept in `state_dir`, it drains the whole host, as
+that is safer than putting back in use what someone took out.
 
 ## HTTP API
 
@@ -122,7 +136,7 @@ certificate.
 
 - `dc` is the server's own unless given; `any` means all.
 - `health` is the worst to include: `passing` (the default for `services`), `warning`, `critical` or
-  `any`.
+  `any`. Only `any` (or `drained`) includes drained services.
 - Reads get a 503 while a server is starting or stopping. Try another one.
 
 ```sh
@@ -163,7 +177,9 @@ Agents, if `metrics_listen` is set:
 | `yp_agent_server_up{server}` | 1 if the last push to this server worked. |
 | `yp_agent_server_age_seconds{server}` | Time since one did. At the lease, the server drops the node. |
 | `yp_agent_push_failures_total{server}` | Pushes that failed. |
-| `yp_agent_service_health{service,id}` | 0 for passing, 1 for warning, 2 for critical. |
+| `yp_agent_service_health{service,id}` | What its check says: 0 for passing, 1 for warning, 2 for critical, also while it is drained. |
+| `yp_agent_drained{service,id}` | 1 if `yp drain` took it out of use. |
+| `yp_agent_drained_since_timestamp_seconds{service,id}` | When it was drained, for those that are. |
 | `yp_agent_service_file_errors` | Service files that cannot be used as they are. |
 | `yp_agent_template_ok{dest}` | 1 if the file is as its template now gives it. |
 | `yp_agent_template_reload_pending{dest}` | 1 if the file changed and the reload has not worked since. |

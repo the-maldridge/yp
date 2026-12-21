@@ -46,12 +46,22 @@ func (a *Agent) MetricsHandler(expiry func() time.Time) http.Handler {
 		metrics.Gauge(w, "yp_agent_server_age_seconds", age...)
 		metrics.Counter(w, "yp_agent_push_failures_total", failures...)
 
-		var health []metrics.Sample
-		for _, d := range a.loader.Definitions() {
+		var health, drained, since []metrics.Sample
+		defs := a.loader.Definitions()
+		when := a.drainedSince(defs)
+		for _, d := range defs {
 			h, _ := a.checks.health(&d)
-			health = append(health, metrics.Labeled(float64(h), "service", d.Service.Name, "id", d.Service.ID))
+			l := []string{"service", d.Service.Name, "id", d.Service.ID}
+			health = append(health, metrics.Labeled(float64(h), l...))
+			t, ok := when[d.Service.ID]
+			drained = append(drained, metrics.Labeled(metrics.Bool(ok), l...))
+			if ok {
+				since = append(since, metrics.Labeled(float64(t.Unix()), l...))
+			}
 		}
 		metrics.Gauge(w, "yp_agent_service_health", health...)
+		metrics.Gauge(w, "yp_agent_drained", drained...)
+		metrics.Gauge(w, "yp_agent_drained_since_timestamp_seconds", since...)
 		metrics.Gauge(w, "yp_agent_service_file_errors", metrics.Sample{Value: float64(len(a.loader.Errors()))})
 
 		var ok, pending, writes, failed []metrics.Sample

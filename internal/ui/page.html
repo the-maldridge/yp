@@ -1,5 +1,5 @@
 {{define "health"}}<span class="h {{.}}">{{.}}</span>{{end}}
-{{define "counts"}}<td class="n">{{if .Passing}}<span class="h passing">{{.Passing}}</span>{{else}}<span class="none">0</span>{{end}}</td><td class="n">{{if .Warning}}<span class="h warning">{{.Warning}}</span>{{else}}<span class="none">0</span>{{end}}</td><td class="n">{{if .Critical}}<span class="h critical">{{.Critical}}</span>{{else}}<span class="none">0</span>{{end}}</td>{{end}}
+{{define "counts"}}<td class="n">{{if .Passing}}<span class="h passing">{{.Passing}}</span>{{else}}<span class="none">0</span>{{end}}</td><td class="n">{{if .Warning}}<span class="h warning">{{.Warning}}</span>{{else}}<span class="none">0</span>{{end}}</td><td class="n">{{if .Critical}}<span class="h critical">{{.Critical}}</span>{{else}}<span class="none">0</span>{{end}}</td><td class="n">{{if .Drained}}<span class="h drained">{{.Drained}}</span>{{else}}<span class="none">0</span>{{end}}</td>{{end}}
 {{define "detail"}}{{range $k, $v := .Labels}}<span class="label">{{$k}}={{$v}}</span> {{end}}{{with .HealthOutput}}<div class="output">{{.}}</div>{{end}}{{end -}}
 <!doctype html>
 <html lang="en">
@@ -71,6 +71,7 @@
 <option value="warning"{{if eq $f.Health "warning"}} selected{{end}}>passing or warning</option>
 {{- end}}
 <option value="failing"{{if eq $f.Health "failing"}} selected{{end}}>warning or critical</option>
+<option value="drained"{{if eq $f.Health "drained"}} selected{{end}}>drained</option>
 </select></label>
 {{- if $f.Refresh}}<input type="hidden" name="refresh" value="1">{{end}}
 <button>Filter</button>
@@ -85,7 +86,7 @@
  · {{if $f.Refresh}}<a href="{{$f.Link $page "refresh" ""}}">Stop refreshing</a>{{else}}<a href="{{$f.Link $page "refresh" "1"}}">Refresh every 10s</a>{{end}}</p>
 {{- if .Services}}
 <div class="scroll"><table>
-<thead><tr><th>Service</th><th class="n">Passing</th><th class="n">Warning</th><th class="n">Critical</th><th>Datacenters</th><th>Tags</th></tr></thead>
+<thead><tr><th>Service</th><th class="n">Passing</th><th class="n">Warning</th><th class="n">Critical</th><th class="n">Drained</th><th>Datacenters</th><th>Tags</th></tr></thead>
 <tbody>
 {{- range .Services}}{{$name := .Name}}
 <tr><td><a href="{{$f.Go "instances" "service" .Name "tag" $f.Tag}}">{{.Name}}</a></td>{{template "counts" .}}<td>{{range .DCs}}<a href="{{$f.Go "instances" "service" $name "tag" $f.Tag "dc" .}}">{{.}}</a> {{end}}</td><td>{{range first .Tags}}<a class="tag" href="{{$f.Go "instances" "service" $name "tag" .}}">{{.}}</a> {{end}}{{with more .Tags}}and {{.}} more{{end}}</td></tr>
@@ -101,7 +102,7 @@
 </tbody></table></div>
 {{- else if .Nodes}}
 <div class="scroll"><table>
-<thead><tr><th>Node</th><th>DC</th><th>Address</th><th class="n">Passing</th><th class="n">Warning</th><th class="n">Critical</th></tr></thead>
+<thead><tr><th>Node</th><th>DC</th><th>Address</th><th class="n">Passing</th><th class="n">Warning</th><th class="n">Critical</th><th class="n">Drained</th></tr></thead>
 <tbody>
 {{- range .Nodes}}
 <tr><td><a href="{{$f.Go "node" "dc" .DC "node" .Name}}">{{.Name}}</a></td><td>{{.DC}}</td><td class="addr">{{.Address}}</td>{{template "counts" .}}</tr>

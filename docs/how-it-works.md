@@ -16,7 +16,8 @@ Some words used throughout:
 
 - A **node** is a host with an agent. It has a name, a datacenter and an address.
 - A **service** is a name such as `web`. An **instance** is one copy of it on one node.
-- An instance is **passing**, **warning** or **critical**.
+- An instance is **passing**, **warning** or **critical**, or **drained** if it was taken
+  out of use on purpose.
 
 ## Registering
 
@@ -41,6 +42,8 @@ hear nothing for that long, they drop the node and everything on it.
   restarted, nobody notices; if not, the node goes then. `restart_grace` sets the time.
 - `yp leave` takes a host out at once. Use it before a planned reboot or before removing
   a host, since its services may stop sooner than those 10 seconds.
+- `yp drain` takes a host's services out of use but leaves them in the catalog, for
+  work on a host that stays up, or on one service. See [Draining](#draining).
 - A host that loses power is gone when its lease runs out.
 - A heartbeat that changes nothing wakes no readers.
 
@@ -56,6 +59,18 @@ command. Only a *change* in health is sent to the servers.
 
 Since the check is local, it says that the service works, not that others can reach
 it. Load balancers should still do their own.
+
+## Draining
+
+`yp drain` marks a host's services, or some of them, as **drained**. Readers that ask
+for passing services, as templates and `yp query` do unless told otherwise, stop seeing
+them within a second, so traffic moves elsewhere while the host keeps running. Unlike
+`yp leave`, the services stay in the catalog: the web pages show them, Prometheus still
+scrapes them, and their checks go on.
+
+A drain lasts until `yp drain -undo`, even when the agent is restarted or the host
+rebooted in between, as the agent keeps it in its `state_dir`. The alert
+`YPDrainedLong` points out one that has lasted more than a day.
 
 ## Finding services
 

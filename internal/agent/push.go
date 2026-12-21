@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ type Agent struct {
 	// left is set once the node is to stay out of the catalog.
 	left   bool
 	leftMu sync.Mutex
+	drain  drains
 	// templates is nil if there are none.
 	templates *template.Manager
 	// wake has one channel per server, in the order of cfg.Servers.
@@ -57,6 +59,12 @@ func New(cfg *config.Agent, client *http.Client, log *slog.Logger) *Agent {
 		a.pushed = append(a.pushed, &pushed{last: time.Now()})
 	}
 	a.checks = newChecker(cfg.Address, log, a.Poke)
+	if cfg.StateDir != "" {
+		a.drain.file = filepath.Join(cfg.StateDir, drainFile)
+	}
+	if err := a.drain.load(); err != nil {
+		log.Error("could not read the drains, so the whole node is drained", "err", err)
+	}
 	if len(cfg.Templates) > 0 {
 		// The same connections, but without the timeout, which would end watches.
 		watch := ypclient.New(&http.Client{Transport: client.Transport}, cfg.Servers...)
@@ -81,6 +89,10 @@ func (a *Agent) Snapshot() model.Node {
 	for i := range defs {
 		svcs[i] = defs[i].Service
 		svcs[i].Health, svcs[i].HealthOutput = a.checks.health(&defs[i])
+		if e, ok := a.drain.of(&svcs[i]); ok {
+			svcs[i].HealthOutput = drainedOutput(e, svcs[i].Health, svcs[i].HealthOutput)
+			svcs[i].Health = model.Drained
+		}
 	}
 	return model.Node{
 		Name: a.cfg.Node, DC: a.cfg.DC, Address: a.cfg.Address,
@@ -226,29 +238,31 @@ func sleep(ctx context.Context, d time.Duration) {
 	}
 }
 
-func (a *Agent) push(ctx context.Context, server string, p *pushed) {
+// push sends the node to a server, unless it has left.
+func (a *Agent) push(ctx context.Context, server string, p *pushed) error {
 	// The generation is taken under the lock, so that it is lower than that of
 	// a deregistration by Leave, which then wins wherever they meet.
 	a.leftMu.Lock()
 	if a.left {
 		a.leftMu.Unlock()
-		return
+		return nil
 	}
 	n := a.Snapshot()
 	a.leftMu.Unlock()
 	body, err := json.Marshal(n)
 	if err != nil {
 		a.log.Error("marshal node", "err", err)
-		return
+		return err
 	}
 	err = a.do(ctx, http.MethodPut, server+"/v1/agent/node", body)
 	if ctx.Err() != nil {
-		return
+		return ctx.Err()
 	}
 	p.record(err)
 	if err != nil {
 		a.log.Warn("push failed", "server", server, "err", err)
 	}
+	return err
 }
 
 // deregister removes the node from every server, and returns those that could

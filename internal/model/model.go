@@ -17,6 +17,9 @@ const (
 	Passing Health = iota
 	Warning
 	Critical
+	// Drained is a service taken out of use on purpose with `yp drain`,
+	// whatever its check says. Only readers that accept any health see it.
+	Drained
 )
 
 func (h Health) String() string {
@@ -27,6 +30,8 @@ func (h Health) String() string {
 		return "warning"
 	case Critical:
 		return "critical"
+	case Drained:
+		return "drained"
 	}
 	return fmt.Sprintf("health(%d)", int(h))
 }
@@ -40,6 +45,8 @@ func ParseHealth(s string) (Health, error) {
 		return Warning, nil
 	case "critical":
 		return Critical, nil
+	case "drained":
+		return Drained, nil
 	}
 	return Critical, fmt.Errorf("unknown health %q", s)
 }

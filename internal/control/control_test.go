@@ -22,16 +22,26 @@ func TestCommands(t *testing.T) {
 		t.Error("two agents of one node share a socket")
 	}
 	n := 0
+	var got []string
 	done := make(chan struct{})
 	go func() {
-		Serve(l, map[string]func(context.Context) error{
-			"leave": func(context.Context) error { n++; return nil },
-			"fail":  func(context.Context) error { return errors.New("a\nb") },
+		Serve(l, map[string]Command{
+			"leave": func(_ context.Context, args []string) error { n++; got = args; return nil },
+			"fail":  func(context.Context, []string) error { return errors.New("a\nb") },
 		})
 		close(done)
 	}()
-	if err := Send("dc1", node, "leave"); err != nil || n != 1 {
-		t.Errorf("leave: %v, ran %d times", err, n)
+	if err := Send("dc1", node, "leave"); err != nil || n != 1 || len(got) != 0 {
+		t.Errorf("leave: %v, ran %d times with %q", err, n, got)
+	}
+	if err := Send("dc1", node, "leave", "a reason", "", "web,db"); err != nil || n != 2 || strings.Join(got, "|") != "a reason||web,db" {
+		t.Errorf("with words: %v, got %q", err, got)
+	}
+	if err := Send("dc1", node, "leave", "a\tb"); err == nil || n != 2 {
+		t.Errorf("a word with a tab was sent: %v", err)
+	}
+	if err := Send("dc1", node, "leave", strings.Repeat("x", maxLine)); err == nil || !strings.Contains(err.Error(), "too long") || n != 2 {
+		t.Errorf("too long: %v", err)
 	}
 	if err := Send("dc1", node, "fail"); err == nil || err.Error() != "a; b" {
 		t.Errorf("fail: %v", err)

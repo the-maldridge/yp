@@ -18,6 +18,9 @@ tls:
   key: /etc/yp/tls/agent.key
   ca: /etc/yp/tls/ca.crt      # signs the servers' certificates
 
+# Where yp drain is remembered across restarts.
+#state_dir: /var/lib/yp-agent
+
 # /metrics for Prometheus, over plain HTTP. See prometheus/alerts.yaml.
 metrics_listen: ":8502"
 
