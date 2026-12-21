@@ -99,7 +99,7 @@ The web page is at <http://127.0.0.1:8500/ui/>. `kill %1 %2 %3` stops it all.
 Design notes and measurements: [sending only changes](docs/delta-watch.md),
 [several datacenters](docs/replication.md), and the results of the
 [fleet](docs/results/2026-12-18.md) and [two-site](docs/results/2026-12-19-sites.md)
-tests.
+tests and of a [trial](docs/results/2026-12-20-trial.md) with real agents.
 
 ## Building
 

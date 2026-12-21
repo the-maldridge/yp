@@ -153,4 +153,5 @@ With simulated agents that use the real protocol, on servers with 4 threads and 
 
 Agents that each follow many services have not been tested at that size. The details
 are in the results for the [fleet](results/2026-12-18.md) and for
-[two datacenters](results/2026-12-19-sites.md).
+[two datacenters](results/2026-12-19-sites.md). A [trial](results/2026-12-20-trial.md)
+with real agents covers faults, upgrades and a day of running.
