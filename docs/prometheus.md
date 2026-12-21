@@ -167,7 +167,7 @@ with neither a `port` nor a `metrics_port` label is left out. If the host has no
 
 - **A dead host disappears.** Once its lease runs out it is no longer a target, so
   `up == 0` holds only until then, 30s or so. The same goes for an agent that is
-  stopped, so `YpAgentDown` fires only if the agent runs but cannot be scraped.
+  stopped, so `YPAgentDown` fires only if the agent runs but cannot be scraped.
   To notice missing hosts, compare with a number that you know:
   `count(up{job="web"}) < 3 or absent(up{job="web"})`.
 - **If the servers are down,** or have just started, Prometheus keeps the targets it
