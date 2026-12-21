@@ -26,8 +26,9 @@ Agents run as root, so that they can write config files from templates and reloa
 programs.
 
 **systemd:** copy the unit from `systemd/` to `/etc/systemd/system/`, then
-`systemctl enable --now yp-server` (or `yp-agent`). `yp.sysusers.conf` can make
-the user instead of `useradd`.
+`systemctl enable --now yp-server` (or `yp-agent`). Instead of `useradd`, the user
+can be made with
+`install -D -m 0644 systemd/yp.sysusers.conf /etc/sysusers.d/yp.conf && systemd-sysusers`.
 
 **runit:** copy the directory from `runit/` to `/etc/sv/`, then link it into
 `/var/service/`. Logging uses `vlogger`, as on Void Linux.
