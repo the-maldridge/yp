@@ -122,7 +122,9 @@ func (p *Peer) follow(ctx context.Context) {
 		default:
 			failed, backoff = 0, minBackoff
 			if changed {
-				sleep(ctx, spacing)
+				// This pause and the next wait together must stay well
+				// within a short ttl.
+				sleep(ctx, min(spacing, p.ttl/10))
 			}
 		}
 	}

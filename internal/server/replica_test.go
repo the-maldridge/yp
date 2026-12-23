@@ -225,6 +225,22 @@ func TestDeadDatacenterIsDroppedAfterTTL(t *testing.T) {
 	}
 }
 
+// The pause after a change and the wait for the next one must together be
+// shorter than the ttl.
+func TestShortTTLKeepsADatacenterAfterAChange(t *testing.T) {
+	t.Parallel()
+	r := newRemote(t)
+	r.put(t, "x", 1)
+	const ttl = 900 * time.Millisecond
+	s, _ := local(t, t.TempDir(), ttl, r)
+	within(t, 3*time.Second, "x", func() bool { return list(s, "dc2") == "x" })
+	for end := time.Now().Add(2 * ttl); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if list(s, "dc2") != "x" || s.peerStatus()[0].Dead {
+			t.Fatal("a reachable datacenter was dropped")
+		}
+	}
+}
+
 func TestSavedCopySurvivesARestart(t *testing.T) {
 	t.Parallel()
 	r := newRemote(t)

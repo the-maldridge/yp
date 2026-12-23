@@ -82,8 +82,9 @@ different: `nodes` that are new or altered, whole, and the names of those `remov
   remembered (`tombstone_ttl`, 10m), the answer is full.
 - It obeys the same rules as other reads: 503 while warming up and when stopping. A
   server that is still filling up therefore cannot empty another site's copy.
-- A follower that was sent changes waits a second before it asks again. So a change
-  after a quiet spell goes at once, and a burst in few answers.
+- A follower that was sent changes waits a second before it asks again, or a tenth of
+  `peer_ttl` if that is less. So a change after a quiet spell goes at once, and a burst
+  in few answers.
 - Unknown fields are ignored, so that sites can be upgraded separately.
 - It needs no client certificate. It tells no more than `/v1/nodes`, which anyone
   who can reach the server can read already.
