@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/goccy/go-yaml"
 
 	"github.com/the-maldridge/yp/internal/agent"
 	"github.com/the-maldridge/yp/internal/config"

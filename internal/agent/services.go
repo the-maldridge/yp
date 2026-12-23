@@ -18,9 +18,10 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	"go.yaml.in/yaml/v3"
+	"github.com/goccy/go-yaml"
 
 	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/strictyaml"
 )
 
 // ServiceDef is one entry in a service file. The datacenter and host are never
@@ -51,8 +52,7 @@ type Definition struct {
 
 // ParseServiceFile parses one service file strictly: unknown keys are errors.
 func ParseServiceFile(r io.Reader) ([]ServiceDef, error) {
-	dec := yaml.NewDecoder(r)
-	dec.KnownFields(true)
+	dec := yaml.NewDecoder(r, strictyaml.Options()...)
 	var f serviceFile
 	if err := dec.Decode(&f); err != nil {
 		if errors.Is(err, io.EOF) {

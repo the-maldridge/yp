@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/goccy/go-yaml"
 
 	"github.com/the-maldridge/yp/internal/model"
+	"github.com/the-maldridge/yp/internal/strictyaml"
 	"github.com/the-maldridge/yp/internal/tlsid"
 )
 
@@ -22,9 +23,9 @@ import (
 type Duration time.Duration
 
 // UnmarshalYAML implements yaml.Unmarshaler.
-func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
+func (d *Duration) UnmarshalYAML(b []byte) error {
 	var s string
-	if err := n.Decode(&s); err != nil {
+	if err := yaml.Unmarshal(b, &s); err != nil {
 		return err
 	}
 	v, err := time.ParseDuration(s)
@@ -218,14 +219,11 @@ func (c *Server) validatePeers() error {
 }
 
 func load(path string, v any) error {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	dec := yaml.NewDecoder(f)
-	dec.KnownFields(true)
-	if err := dec.Decode(v); err != nil {
+	if err := yaml.UnmarshalWithOptions(data, v, strictyaml.Options()...); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
